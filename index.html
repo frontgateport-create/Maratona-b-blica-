@@ -102,6 +102,7 @@ const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
 let name="",editN=false;try{name=localStorage.getItem("mb_name")||""}catch(e){}
 const ea=s=>esc(s).replace(/"/g,"&quot;");
 function nameBox(){return '<div class="nm"><input id="nm" maxlength="40" placeholder="Seu nome" value="'+ea(name)+'"><button data-a="savename">Salvar</button></div>'}
+function waCh(){if(!read.has(key(st.b,st.c)))return "";const b=B[st.b];if(!name){return bookRead(st.b)>=b.c?"":'<p style="color:var(--mut);margin:12px 0 0">Cadastre seu nome para enviar ao WhatsApp:</p>'+nameBox()}const m="Eu, "+name+", li "+b.n+" "+st.c+" na Maratona Bíblica! 📖🏃";return '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(m)+'">📲 Enviar este capítulo para o WhatsApp</a>'}
 function wa(i){if(bookRead(i)<B[i].c)return "";if(!name)return '<p style="color:var(--mut);margin:12px 0 0">Livro concluído! Cadastre seu nome para enviar ao WhatsApp:</p>'+nameBox();const m="Eu, "+name+", terminei de ler o livro de "+B[i].n+" na Maratona Bíblica! 📖🏃";return '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(m)+'">📲 Enviar para o WhatsApp</a>'}
 const bookRead=i=>{let n=0;for(let c=1;c<=B[i].c;c++)if(read.has(key(i,c)))n++;return n};
 const day=d=>d.toLocaleDateString("sv");
@@ -144,7 +145,7 @@ h+='<div class="fsr"><span>Almeida Revista e Corrigida</span><span style="flex:1
 h+=audBar();
 h+='<div class="read" style="font-size:'+fs+'px">'+(V.length?V.map((v,k)=>{const i=v.indexOf("|");return '<p class="v" id="v'+k+'"><sup>'+v.slice(0,i)+'</sup>'+esc(v.slice(i+1))+'</p>'}).join(""):"Texto indisponível.")+'</div>';
 h+='<div class="row"><button data-a="prev">‹ Anterior</button><button class="main" data-a="mark">'+(d?"Lido ✓ (desfazer)":"Marcar como lido ✓")+'</button><button data-a="next">Próximo ›</button></div>';
-h+=wa(st.b);
+h+=waCh();h+=wa(st.b);
 h+='<button class="menu" data-a="home">🏠 Voltar ao menu</button>';
 }
 a.innerHTML=h;header();hl();
