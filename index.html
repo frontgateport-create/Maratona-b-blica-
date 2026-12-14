@@ -153,7 +153,7 @@ const SS=window.speechSynthesis;
 let aud={on:false,paused:false,i:-1,rate:1,next:false,tok:0,b:-1,c:0,keep:false,v:null};
 function pickVoice(){if(!SS)return null;const pt=SS.getVoices().filter(v=>/^pt/i.test(v.lang));return pt.find(v=>/pt[-_]BR/i.test(v.lang)&&v.localService)||pt.find(v=>/pt[-_]BR/i.test(v.lang))||pt.find(v=>v.localService)||pt[0]||null}
 if(SS)SS.onvoiceschanged=()=>{aud.v=pickVoice()};
-function audBar(){const pl=aud.on&&!aud.paused;return '<div class="aud"><button class="pl" data-a="aplay" id="ap">'+(pl?"⏸ Pausar":"🔊 Ouvir")+'</button><button data-a="astop" aria-label="Parar">⏹</button><select id="ar" aria-label="Velocidade">'+[.8,1,1.2,1.5].map(r=>'<option value="'+r+'"'+(r===aud.rate?" selected":"")+'>'+r+'x</option>').join("")+'</select><label><input type="checkbox" id="an"'+(aud.next?" checked":"")+'> Continuar no próximo capítulo</label></div>'+nviLink()+cfgBox()}
+function audBar(){const pl=aud.on&&!aud.paused;return '<div class="aud"><button class="pl" data-a="aplay" id="ap">'+(pl?"⏸ Pausar":"🔊 Ouvir")+'</button><button data-a="astop" aria-label="Parar">⏹</button><select id="ar" aria-label="Velocidade">'+[.8,1,1.2,1.5].map(r=>'<option value="'+r+'"'+(r===aud.rate?" selected":"")+'>'+r+'x</option>').join("")+'</select><label><input type="checkbox" id="an"'+(aud.next?" checked":"")+'> Continuar no próximo capítulo</label></div>'+cfgBox()}
 function audUI(){const b=document.getElementById("ap");if(b)b.textContent=(aud.on&&!aud.paused)?"⏸ Pausar":"🔊 Ouvir";const n=document.getElementById("nb");if(n)n.textContent=!AU.paused?"⏸ Narração":"🎧 Narrado"}
 function hl(){document.querySelectorAll(".v.hl").forEach(e=>e.classList.remove("hl"));if(!aud.on||st.v!=="chapter"||aud.b!==st.b||aud.c!==st.c||aud.i<0)return;const e=document.getElementById("v"+aud.i);if(e){e.classList.add("hl");e.scrollIntoView({block:"center",behavior:"smooth"})}}
 function sc(){try{if(SS)SS.cancel()}catch(e){}}
@@ -210,7 +210,6 @@ let s='<div class="nm" style="width:100%"><input id="ak" placeholder="Chave da A
 s+=bibles.map((x,i)=>'<button class="book" style="width:100%" data-a="apick" data-i="'+i+'"><div><b>'+esc(x.n)+'</b><small>'+esc(x.a||"")+'</small></div></button>').join("");
 const c=ls("mb_an");if(c)s+='<p style="color:var(--mut);font-size:13px;width:100%;margin:4px 0">Narração escolhida: '+esc(c)+'</p>';
 return s}
-function nviLink(){if(st.v!=="chapter")return"";return '<a target="_blank" rel="noopener" href="https://www.bible.com/pt/audio-bible/129/'+BC[st.b]+"."+st.c+'.NVI" style="display:block;text-align:center;text-decoration:none;margin:8px 0 4px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600">🎧 Ouvir narrado (NVI · YouVersion)</a><p style="font-size:12px;color:var(--mut);margin:0 0 6px">Precisa de internet. A NVI é outra tradução, com palavras diferentes do texto na tela.</p>'}
 function mark(){
 const k=key(st.b,st.c);
 if(read.has(k)){read.delete(k);save();render();return}
