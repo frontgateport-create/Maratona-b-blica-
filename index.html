@@ -220,8 +220,8 @@ let s='<div class="nm" style="width:100%"><input id="ak" placeholder="Chave da A
 s+=bibles.map((x,i)=>'<button class="book" style="width:100%" data-a="apick" data-i="'+i+'"><div><b>'+esc(x.n)+'</b><small>'+esc(x.a||"")+'</small></div></button>').join("");
 const c=ls("mb_an");if(c)s+='<p style="color:var(--mut);font-size:13px;width:100%;margin:4px 0">Narração escolhida: '+esc(c)+'</p>';
 return s}
-const DB_URL="";        // ← COLE AQUI o endereço do Firebase Realtime Database (ex.: https://meu-projeto-default-rtdb.firebaseio.com)
-const ADMIN_PIN="1234"; // ← TROQUE pela senha dos administradores
+const DB_URL="https://maratona1992-7fd60-default-rtdb.firebaseio.com";        // ← COLE AQUI o endereço do Firebase Realtime Database (ex.: https://meu-projeto-default-rtdb.firebaseio.com)
+const ADMIN_PIN="979429"; // ← TROQUE pela senha dos administradores
 let adm=ls("mb_adm")==="1",admData=null,admErr="",admBusy=false,admBad=false;
 const uid=(()=>{let u=ls("mb_uid");if(!u){u="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);ls("mb_uid",u)}return u})();
 let last=null;try{last=JSON.parse(ls("mb_last")||"null")}catch(e){}
