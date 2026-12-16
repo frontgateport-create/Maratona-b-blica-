@@ -248,7 +248,7 @@ function sync(){if(!DB_URL||!name)return;clearTimeout(sync.h);sync.h=setTimeout(
 async function push(){
 const z=await gone();if(z)return wipeLocal(z.w===1);
 const g=await fetch(dbu("/membros/"+uid));if(!g.ok)return;const old=await g.json();
-const dvh=await hashCode(DEV());if(old&&old.dv&&old.dv!==dvh)return wipeLocal(true,"2");
+const dvh=await hashCode(DEV());if(old&&(old.dv||old.dv2)&&old.dv!==dvh&&old.dv2!==dvh)return wipeLocal(true,"2");
 let changed=false;
 if(old&&old.rd){const base=getBase(),there=new Set(old.rd);
 there.forEach(k=>{if(!base.has(k)&&!read.has(k)){read.add(k);changed=true}});
@@ -256,20 +256,23 @@ base.forEach(k=>{if(!there.has(k)&&read.has(k)){read.delete(k);changed=true}})}
 if(old&&old.f&&!ls("mb_foto")){ls("mb_foto",old.f);changed=true}
 const rd=[...read];
 const wk=week();if(old&&old.wk&&old.wk.w===wk.w){wk.k=[...new Set([...wk.k,...(old.wk.k||[])])];ls("mb_week",JSON.stringify(wk))}
-const rec={n:name,bk:B.map((b,i)=>bookRead(i)),wk:{w:wk.w,k:wk.k.filter(k=>read.has(k))},rd,dv:dvh,sk:streak,l:last,s:streak.n,t:Date.now(),f:ls("mb_foto")||null};
+const rec={n:name,bk:B.map((b,i)=>bookRead(i)),wk:{w:wk.w,k:wk.k.filter(k=>read.has(k))},rd,sk:streak,l:last,s:streak.n,t:Date.now(),f:ls("mb_foto")||null};
+if(!old||(!old.dv&&!old.dv2))rec.dv=dvh;
 const z2=await gone();if(z2)return wipeLocal(z2.w===1);
-const r=await fetch(dbu("/membros/"+uid),{method:"PUT",body:JSON.stringify(rec),keepalive:JSON.stringify(rec).length<60000});
+const r=await fetch(dbu("/membros/"+uid),{method:"PATCH",body:JSON.stringify(rec),keepalive:JSON.stringify(rec).length<60000});
 if(r.ok){ls("mb_base",JSON.stringify(rd));ls("mb_read",JSON.stringify(rd))}
 if(changed&&st.v==="home")render()}
 let xfer=null;try{xfer=JSON.parse(ls("mb_xc")||"null")}catch(e){}
-async function mkCode(forUid){
-const c=[...crypto.getRandomValues(new Uint8Array(10))].map(x=>AB[x%AB.length]).join(""),h=await hashCode(c),t=Date.now()+600000;
-const r=await fetch(dbu("/codigos/"+h),{method:"PUT",body:JSON.stringify({u:forUid,t})});
+async function mkCode(forUid,adm,fixo){
+const c=fixo||[...crypto.getRandomValues(new Uint8Array(10))].map(x=>AB[x%AB.length]).join(""),h=await hashCode(c);
+const r=await fetch(dbu("/codigos/"+h),{method:"PUT",body:JSON.stringify(adm?{u:forUid,adm:1}:{u:forUid})});
 if(!r.ok)throw new Error("HTTP "+r.status);
-return{c,h,t}}
+return{c,h}}
 async function xgen(){
-try{const prev=ls("mb_xh");if(prev){try{await fetch(dbu("/codigos/"+prev),{method:"DELETE"})}catch(e){}}
-const x=await mkCode(uid);ls("mb_xh",x.h);xfer={c:x.c,t:x.t};ls("mb_xc",JSON.stringify(xfer));render()}
+try{await push();
+const g=await fetch(dbu("/membros/"+uid));if(!g.ok)throw new Error("HTTP "+g.status);const m=await g.json();
+if(m&&m.dv&&m.dv2)return toast("Sua conta já está conectada em 2 aparelhos");
+const x=await mkCode(uid,false,xfer&&xfer.f?xfer.c:null);ls("mb_xh",x.h);xfer={c:x.c,f:1};ls("mb_xc",JSON.stringify(xfer));render()}
 catch(e){toast("Não foi possível gerar o código: "+e.message)}}
 async function restore(){
 const c=(document.getElementById("cod").value||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
@@ -282,15 +285,19 @@ try{g=await fetch(u,{headers:{"X-Firebase-ETag":"true"}});et=g.headers.get("ETag
 if(!g.ok)throw new Error("HTTP "+g.status);
 const cd=await g.json();
 if(!cd||!cd.u)return toast("Código inválido ou já usado");
-if(!(cd.t>Date.now())){try{await fetch(u,{method:"DELETE"})}catch(e){}return toast("Código expirado. Gere outro.")}
+if(!cd.adm&&cd.t)return toast("Código antigo. Gere um novo.");
+if(cd.u===uid)return toast("Digite este código no OUTRO aparelho");
+const mr=await fetch(dbu("/membros/"+encodeURIComponent(cd.u)));if(!mr.ok)throw new Error("HTTP "+mr.status);
+const m=await mr.json();
+if(!m)return toast("Conta não encontrada. Peça um código novo.");
+if(!cd.adm&&m.dv&&m.dv2)return toast("Esta conta já está em 2 aparelhos");
 let d;
 try{d=await fetch(u,et?{method:"DELETE",headers:{"if-match":et}}:{method:"DELETE"})}catch(e){d=await fetch(u,{method:"DELETE"})}
 if(d.status===412)return toast("Código inválido ou já usado");
 if(!d.ok)throw new Error("HTTP "+d.status);
-const id=cd.u,mr=await fetch(dbu("/membros/"+encodeURIComponent(id))),m=mr.ok?await mr.json():null;
-if(!m)return toast("Conta não encontrada. Peça um código novo.");
-const nd=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join("");
-const pr=await fetch(dbu("/membros/"+encodeURIComponent(id)+"/dv"),{method:"PUT",body:JSON.stringify(await hashCode(nd))});
+const id=cd.u;
+const nd=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join(""),nh=await hashCode(nd);
+const pr=await fetch(dbu("/membros/"+encodeURIComponent(id)),{method:"PATCH",body:JSON.stringify(cd.adm?{dv:nh,dv2:null}:m.dv?{dv2:nh}:{dv:nh})});
 if(!pr.ok)throw new Error("HTTP "+pr.status);
 const same=(name||"").trim().toLowerCase()===String(m.n||"").trim().toLowerCase();
 const rd=[...new Set([...(m.rd||[]),...(same?read:[])])];
@@ -301,11 +308,11 @@ location.reload()}
 catch(e){toast("Não foi possível entrar ("+e.message+"). Se o código foi usado, gere outro.")}
 finally{restore.busy=false}}
 function accountBox(){
-const on=xfer&&xfer.t>Date.now();
+const on=xfer&&xfer.f;
 let s='<details'+(on?' open':'')+' style="margin:8px 0"><summary style="color:var(--acc);font-weight:600">🔑 Acessar em outro aparelho</summary>';
-if(name){s+='<p style="margin:6px 0">Para passar sua conta para outro aparelho, gere um código. Ele vale 10 minutos e só funciona uma vez. <b>Quando for usado, este aparelho é desconectado.</b></p>';
+if(name){s+='<p style="margin:6px 0">Para usar sua conta no celular e no site, gere seu código. Ele não vence e conecta só <b>um</b> aparelho a mais. Os dois ficam conectados.</p>';
 if(on)s+='<p style="margin:6px 0">Seu código: <b style="font-size:22px;letter-spacing:.12em">'+esc(xfer.c)+'</b></p>';
-s+='<button class="menu" style="margin:0 0 8px" data-a="xgen">'+(on?'Gerar outro código':'Gerar código de uso único')+'</button>'}
+s+='<button class="menu" style="margin:0 0 8px" data-a="xgen">'+(on?'Verificar código':'Gerar meu código')+'</button>'}
 return s+'<p style="margin:6px 0">Já tem conta? Digite o código gerado no outro aparelho:</p><div class="nm"><input id="cod" maxlength="14" autocomplete="off"><button data-a="restore">Entrar</button></div></details>'}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
 setTimeout(sync,0);
@@ -338,12 +345,12 @@ if(!adm||!genT||genBusy)return;
 const pw=(document.getElementById("dpw")||{}).value||"";
 if(pw!==ADMIN_PIN){genBad=true;render();const p=document.getElementById("dpw");if(p)p.focus();return}
 genBusy=true;genBad=false;render();
-try{const x=await mkCode(genT);genOut={c:x.c,t:x.t}}catch(e){toast("Não foi possível gerar: "+e.message)}
+try{const x=await mkCode(genT,true);genOut={c:x.c}}catch(e){toast("Não foi possível gerar: "+e.message)}
 genBusy=false;render()}
 function genDlg(){
 if(!genT||!admData||!admData[genT])return"";
 const m=admData[genT];
-return '<div class="dlg"><div class="dbox"><h3>🔑 Código de acesso</h3><p><b>'+esc(String(m.n||"(sem nome)"))+'</b><br><small>O código vale 10 minutos e só pode ser usado uma vez. Quando for usado, o aparelho que estava com essa conta é desconectado.</small></p>'+(genOut?'<p style="text-align:center;margin:14px 0"><b style="font-size:26px;letter-spacing:.14em">'+esc(genOut.c)+'</b></p><div class="row"><button class="main" data-a="gencancel">Fechar</button></div>':'<input id="dpw" type="password" placeholder="Senha do administrador" autocomplete="off">'+(genBad?'<p style="color:#c0392b;margin:6px 0">Senha incorreta.</p>':'')+'<div class="row" style="margin-top:12px"><button data-a="gencancel">Cancelar</button><button class="main" data-a="gengo">'+(genBusy?"Gerando…":"Gerar código")+'</button></div>')+'</div></div>'}
+return '<div class="dlg"><div class="dbox"><h3>🔑 Código de acesso</h3><p><b>'+esc(String(m.n||"(sem nome)"))+'</b><br><small>O código não vence e só pode ser usado uma vez. Quando for usado, os aparelhos que estavam com essa conta são desconectados.</small></p>'+(genOut?'<p style="text-align:center;margin:14px 0"><b style="font-size:26px;letter-spacing:.14em">'+esc(genOut.c)+'</b></p><div class="row"><button class="main" data-a="gencancel">Fechar</button></div>':'<input id="dpw" type="password" placeholder="Senha do administrador" autocomplete="off">'+(genBad?'<p style="color:#c0392b;margin:6px 0">Senha incorreta.</p>':'')+'<div class="row" style="margin-top:12px"><button data-a="gencancel">Cancelar</button><button class="main" data-a="gengo">'+(genBusy?"Gerando…":"Gerar código")+'</button></div>')+'</div></div>'}
 function sairDlg(){
 if(!sairQ)return"";
 return '<div class="dlg"><div class="dbox"><h3>🚪 Sair da conta?</h3><p>Seu progresso fica guardado online. Este aparelho será desconectado.</p><p><small>Para entrar de novo você vai precisar de um código novo, gerado em outro aparelho onde a conta esteja aberta ou pelo administrador.</small></p><div class="row" style="margin-top:12px"><button data-a="sairno">Cancelar</button><button class="main" data-a="sairgo" style="background:#c0392b;border-color:#c0392b">'+(sairBusy?"Saindo…":"Sair")+'</button></div></div></div>'}
@@ -352,6 +359,8 @@ if(sairBusy)return;sairBusy=true;render();
 try{clearTimeout(sync.h);if(DB_URL&&name)await push()}
 catch(e){sairBusy=false;sairQ=false;toast("Sem internet: seu último progresso pode não ter sido salvo. Conecte e tente de novo.");return render()}
 try{const x=ls("mb_xh");if(x&&DB_URL)await fetch(dbu("/codigos/"+x),{method:"DELETE"})}catch(e){}
+try{const me=await hashCode(DEV()),u=dbu("/membros/"+uid),m=await(await fetch(u)).json();
+if(m&&(m.dv===me||m.dv2===me))await fetch(u,{method:"PATCH",body:JSON.stringify(m.dv===me?{dv:m.dv2||null,dv2:null}:{dv2:null})})}catch(e){}
 ls("mb_adm","0");wipeLocal(true,"3")}
 function delDlg(){
 if(!delT||!admData||!admData[delT])return"";
