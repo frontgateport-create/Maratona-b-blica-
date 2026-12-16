@@ -68,6 +68,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mem .mpb{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0}.mem .mpb i{display:block;height:100%;background:var(--acc)}
 .mem small{display:block;color:var(--mut);margin-top:2px;font-size:13px}
 .mem details{margin-top:6px}.mem summary{color:var(--acc);font-weight:600;font-size:13px}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.dbox{background:var(--card);border-radius:16px;padding:16px;max-width:420px;width:100%;max-height:90vh;overflow:auto}
+.dbox h3{margin:0 0 8px}.dbox p{margin:6px 0}.dbox small{color:var(--mut)}
+.dbox input[type=password]{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);font:inherit;margin-top:10px}
+.dck{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -227,19 +232,23 @@ return s}
 const DB_URL="https://maratona1992-7fd60-default-rtdb.firebaseio.com";        // ← COLE AQUI o endereço do Firebase Realtime Database (ex.: https://meu-projeto-default-rtdb.firebaseio.com)
 const ADMIN_PIN="979429"; // ← TROQUE pela senha dos administradores
 let adm=ls("mb_adm")==="1",admData=null,admErr="",admBusy=false,admBad=false;
+let delT=null,delBad=false,delBusy=false,genT=null,genBad=false,genBusy=false,genOut=null;
 const uid=(()=>{let u=ls("mb_uid");if(!u){u="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);ls("mb_uid",u)}return u})();
 let last=null;try{last=JSON.parse(ls("mb_last")||"null")}catch(e){}
 function calcLast(){let r=null;read.forEach(k=>{const [b,c]=k.split("-").map(Number);if(!r||b>r.b||(b===r.b&&c>r.c))r={b,c}});return r}
 if(!last&&read.size)last=calcLast();
 const dbu=p=>DB_URL.replace(/\/+$/,"")+p+".json";
 const AB="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function DEV(){let d=ls("mb_dev");if(!d){d=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join("");ls("mb_dev",d)}return d}
 function myCode(){let c=ls("mb_code");if(!c){c=[...crypto.getRandomValues(new Uint8Array(10))].map(x=>AB[x%AB.length]).join("");ls("mb_code",c)}return c}
 async function hashCode(c){const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(c));return[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("")}
 function getBase(){try{return new Set(JSON.parse(ls("mb_base")||"[]"))}catch(e){return new Set()}}
 let syncQ=Promise.resolve();
 function sync(){if(!DB_URL||!name)return;clearTimeout(sync.h);sync.h=setTimeout(()=>{syncQ=syncQ.then(push).catch(()=>{})},600)}
 async function push(){
+const z=await gone();if(z)return wipeLocal(z.w===1);
 const g=await fetch(dbu("/membros/"+uid));if(!g.ok)return;const old=await g.json();
+const dvh=await hashCode(DEV());if(old&&old.dv&&old.dv!==dvh)return wipeLocal(true,"2");
 let changed=false;
 if(old&&old.rd){const base=getBase(),there=new Set(old.rd);
 there.forEach(k=>{if(!base.has(k)&&!read.has(k)){read.add(k);changed=true}});
@@ -247,34 +256,98 @@ base.forEach(k=>{if(!there.has(k)&&read.has(k)){read.delete(k);changed=true}})}
 if(old&&old.f&&!ls("mb_foto")){ls("mb_foto",old.f);changed=true}
 const rd=[...read];
 const wk=week();if(old&&old.wk&&old.wk.w===wk.w){wk.k=[...new Set([...wk.k,...(old.wk.k||[])])];ls("mb_week",JSON.stringify(wk))}
-const rec={n:name,bk:B.map((b,i)=>bookRead(i)),wk:{w:wk.w,k:wk.k.filter(k=>read.has(k))},rd,h:await hashCode(myCode()),sk:streak,l:last,s:streak.n,t:Date.now(),f:ls("mb_foto")||null};
+const rec={n:name,bk:B.map((b,i)=>bookRead(i)),wk:{w:wk.w,k:wk.k.filter(k=>read.has(k))},rd,dv:dvh,sk:streak,l:last,s:streak.n,t:Date.now(),f:ls("mb_foto")||null};
+const z2=await gone();if(z2)return wipeLocal(z2.w===1);
 const r=await fetch(dbu("/membros/"+uid),{method:"PUT",body:JSON.stringify(rec),keepalive:JSON.stringify(rec).length<60000});
 if(r.ok){ls("mb_base",JSON.stringify(rd));ls("mb_read",JSON.stringify(rd))}
 if(changed&&st.v==="home")render()}
+let xfer=null;try{xfer=JSON.parse(ls("mb_xc")||"null")}catch(e){}
+async function mkCode(forUid){
+const c=[...crypto.getRandomValues(new Uint8Array(10))].map(x=>AB[x%AB.length]).join(""),h=await hashCode(c),t=Date.now()+600000;
+const r=await fetch(dbu("/codigos/"+h),{method:"PUT",body:JSON.stringify({u:forUid,t})});
+if(!r.ok)throw new Error("HTTP "+r.status);
+return{c,h,t}}
+async function xgen(){
+try{const prev=ls("mb_xh");if(prev){try{await fetch(dbu("/codigos/"+prev),{method:"DELETE"})}catch(e){}}
+const x=await mkCode(uid);ls("mb_xh",x.h);xfer={c:x.c,t:x.t};ls("mb_xc",JSON.stringify(xfer));render()}
+catch(e){toast("Não foi possível gerar o código: "+e.message)}}
 async function restore(){
 const c=(document.getElementById("cod").value||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 if(c.length!==10)return toast("O código tem 10 letras e números");
-try{const h=await hashCode(c),r=await fetch(dbu("/membros"));if(!r.ok)throw 0;
-const hit=Object.entries(await r.json()||{}).find(([id,m])=>m&&m.h===h);
-if(!hit)return toast("Código não encontrado");
-const [id,m]=hit,same=(name||"").trim().toLowerCase()===String(m.n).trim().toLowerCase();
+if(restore.busy)return;restore.busy=true;
+try{
+const h=await hashCode(c),u=dbu("/codigos/"+h);
+let g,et=null;
+try{g=await fetch(u,{headers:{"X-Firebase-ETag":"true"}});et=g.headers.get("ETag")}catch(e){g=await fetch(u)}
+if(!g.ok)throw new Error("HTTP "+g.status);
+const cd=await g.json();
+if(!cd||!cd.u)return toast("Código inválido ou já usado");
+if(!(cd.t>Date.now())){try{await fetch(u,{method:"DELETE"})}catch(e){}return toast("Código expirado. Gere outro.")}
+let d;
+try{d=await fetch(u,et?{method:"DELETE",headers:{"if-match":et}}:{method:"DELETE"})}catch(e){d=await fetch(u,{method:"DELETE"})}
+if(d.status===412)return toast("Código inválido ou já usado");
+if(!d.ok)throw new Error("HTTP "+d.status);
+const id=cd.u,mr=await fetch(dbu("/membros/"+encodeURIComponent(id))),m=mr.ok?await mr.json():null;
+if(!m)return toast("Conta não encontrada. Peça um código novo.");
+const nd=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join("");
+const pr=await fetch(dbu("/membros/"+encodeURIComponent(id)+"/dv"),{method:"PUT",body:JSON.stringify(await hashCode(nd))});
+if(!pr.ok)throw new Error("HTTP "+pr.status);
+const same=(name||"").trim().toLowerCase()===String(m.n||"").trim().toLowerCase();
 const rd=[...new Set([...(m.rd||[]),...(same?read:[])])];
 clearTimeout(sync.h);
-ls("mb_uid",id);ls("mb_code",c);ls("mb_name",m.n);ls("mb_read",JSON.stringify(rd));ls("mb_base",JSON.stringify(m.rd||[]));
+ls("mb_dev",nd);ls("mb_uid",id);ls("mb_name",m.n||"");ls("mb_read",JSON.stringify(rd));ls("mb_base",JSON.stringify(m.rd||[]));
 ls("mb_streak",JSON.stringify(m.sk||streak));ls("mb_last",JSON.stringify(m.l||null));ls("mb_foto",m.f||"");
-location.reload()}catch(e){toast("Não foi possível entrar. Verifique a internet.")}}
-function accountBox(){return'<details style="margin:8px 0"><summary style="color:var(--acc);font-weight:600">🔑 Acessar em outro aparelho</summary>'+(name?'<p>Seu código: <b style="font-size:20px;letter-spacing:.12em">'+esc(myCode())+'</b><br><small>Não compartilhe: quem tiver o código entra na sua conta.</small></p>':'')+'<p style="margin:6px 0">Já tem conta? Digite o código dela:</p><div class="nm"><input id="cod" maxlength="14" autocomplete="off"><button data-a="restore">Entrar</button></div></details>'}
+location.reload()}
+catch(e){toast("Não foi possível entrar ("+e.message+"). Se o código foi usado, gere outro.")}
+finally{restore.busy=false}}
+function accountBox(){
+const on=xfer&&xfer.t>Date.now();
+let s='<details'+(on?' open':'')+' style="margin:8px 0"><summary style="color:var(--acc);font-weight:600">🔑 Acessar em outro aparelho</summary>';
+if(name){s+='<p style="margin:6px 0">Para passar sua conta para outro aparelho, gere um código. Ele vale 10 minutos e só funciona uma vez. <b>Quando for usado, este aparelho é desconectado.</b></p>';
+if(on)s+='<p style="margin:6px 0">Seu código: <b style="font-size:22px;letter-spacing:.12em">'+esc(xfer.c)+'</b></p>';
+s+='<button class="menu" style="margin:0 0 8px" data-a="xgen">'+(on?'Gerar outro código':'Gerar código de uso único')+'</button>'}
+return s+'<p style="margin:6px 0">Já tem conta? Digite o código gerado no outro aparelho:</p><div class="nm"><input id="cod" maxlength="14" autocomplete="off"><button data-a="restore">Entrar</button></div></details>'}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
 setTimeout(sync,0);
 const fmtT=t=>{const d=new Date(t);return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})};
 const pct=p=>(p*100).toFixed(p>0&&p<.1?1:0)+"%";
 async function admLoad(){if(!DB_URL)return;admBusy=true;admErr="";render();try{const r=await fetch(dbu("/membros"));if(!r.ok)throw new Error("HTTP "+r.status);admData=(await r.json())||{}}catch(e){admErr=e.message}admBusy=false;render()}
-async function admDel(el){
-if(!adm)return;
-if(!el.dataset.ok){el.dataset.ok="1";el.textContent="Toque de novo para confirmar";setTimeout(()=>{delete el.dataset.ok;el.textContent="🗑 Excluir membro"},4000);return}
-const id=el.dataset.id;
-try{const r=await fetch(dbu("/membros/"+encodeURIComponent(id)),{method:"DELETE"});if(!r.ok)throw new Error("HTTP "+r.status);delete admData[id];toast("Membro excluído");render()}catch(e){toast("Não foi possível excluir: "+e.message)}
-}
+async function gone(){try{const r=await fetch(dbu("/excluidos/"+encodeURIComponent(uid)));if(!r.ok)return null;const j=await r.json();return j&&typeof j==="object"?j:(j?{w:0}:null)}catch(e){return null}}
+function wipeLocal(all,msg){
+clearTimeout(sync.h);
+["mb_uid","mb_code","mb_name","mb_base","mb_foto","mb_dev","mb_xc","mb_xh"].concat(all?["mb_read","mb_streak","mb_last","mb_week","mb_today","mb_medals"]:[]).forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
+ls("mb_removed",msg||"1");location.reload()}
+async function admDelGo(){
+if(!adm||!delT||delBusy)return;
+const pw=document.getElementById("dpw").value||"";
+if(pw!==ADMIN_PIN){delBad=true;render();const p=document.getElementById("dpw");if(p)p.focus();return}
+const wipe=document.getElementById("dwipe").checked,id=delT,tu=dbu("/excluidos/"+encodeURIComponent(id));
+delBusy=true;delBad=false;render();
+try{
+let r=await fetch(tu,{method:"PUT",body:JSON.stringify({t:Date.now(),w:wipe?1:0})});
+if(!r.ok)throw new Error("HTTP "+r.status);
+r=await fetch(dbu("/membros/"+encodeURIComponent(id)),{method:"DELETE"});
+if(!r.ok){try{await fetch(tu,{method:"DELETE"})}catch(e){}throw new Error("HTTP "+r.status)}
+if(admData)delete admData[id];if(race)delete race[id];
+delT=null;delBusy=false;
+if(id===uid)return wipeLocal(wipe);
+toast("Conta excluída para sempre");render()}
+catch(e){delBusy=false;toast("Não foi possível excluir: "+e.message);render()}}
+async function admGenGo(){
+if(!adm||!genT||genBusy)return;
+const pw=(document.getElementById("dpw")||{}).value||"";
+if(pw!==ADMIN_PIN){genBad=true;render();const p=document.getElementById("dpw");if(p)p.focus();return}
+genBusy=true;genBad=false;render();
+try{const x=await mkCode(genT);genOut={c:x.c,t:x.t}}catch(e){toast("Não foi possível gerar: "+e.message)}
+genBusy=false;render()}
+function genDlg(){
+if(!genT||!admData||!admData[genT])return"";
+const m=admData[genT];
+return '<div class="dlg"><div class="dbox"><h3>🔑 Código de acesso</h3><p><b>'+esc(String(m.n||"(sem nome)"))+'</b><br><small>O código vale 10 minutos e só pode ser usado uma vez. Quando for usado, o aparelho que estava com essa conta é desconectado.</small></p>'+(genOut?'<p style="text-align:center;margin:14px 0"><b style="font-size:26px;letter-spacing:.14em">'+esc(genOut.c)+'</b></p><div class="row"><button class="main" data-a="gencancel">Fechar</button></div>':'<input id="dpw" type="password" placeholder="Senha do administrador" autocomplete="off">'+(genBad?'<p style="color:#c0392b;margin:6px 0">Senha incorreta.</p>':'')+'<div class="row" style="margin-top:12px"><button data-a="gencancel">Cancelar</button><button class="main" data-a="gengo">'+(genBusy?"Gerando…":"Gerar código")+'</button></div>')+'</div></div>'}
+function delDlg(){
+if(!delT||!admData||!admData[delT])return"";
+const m=admData[delT],me=delT===uid;
+return '<div class="dlg"><div class="dbox"><h3>🗑 Excluir para sempre?</h3><p><b>'+esc(String(m.n||"(sem nome)"))+'</b>'+(me?' — esta é a conta deste aparelho.':'')+'<br><small>A conta e o código dela são apagados. Quem estiver usando esse código perde o acesso e precisa cadastrar o nome de novo (recebe um código novo).</small></p><label class="dck"><input type="checkbox" id="dwipe"> Apagar também o progresso de leitura salvo nos aparelhos dessa conta</label><input id="dpw" type="password" placeholder="Senha do administrador" autocomplete="off">'+(delBad?'<p style="color:#c0392b;margin:6px 0">Senha incorreta.</p>':'')+'<div class="row" style="margin-top:12px"><button data-a="delcancel">Cancelar</button><button class="main" data-a="delgo" style="background:#c0392b;border-color:#c0392b">'+(delBusy?"Excluindo…":"Excluir")+'</button></div></div></div>'}
 let race=null,raceErr="";
 function avatar(f,n){const s="width:44px;height:44px;border-radius:50%;flex:none;";return /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(f||"")?'<img alt="" src="'+f+'" style="'+s+'object-fit:cover">':'<span style="'+s+'display:flex;align-items:center;justify-content:center;border:1px solid var(--acc)">'+esc((n||"?").charAt(0).toUpperCase())+'</span>'}
 async function raceLoad(){raceErr="";try{const r=await fetch(dbu("/membros"));if(!r.ok)throw new Error("HTTP "+r.status);race=(await r.json())||{}}catch(e){raceErr=e.message}if(st.v==="home"&&st.t==="cr")render()}
@@ -340,20 +413,20 @@ if(!DB_URL)return h+'<p>Para ver o progresso de todos os membros, o app precisa 
 h+='<button class="menu" style="margin:0 0 8px" data-a="admload">🔄 Atualizar</button>';
 if(admBusy&&!admData)return h+'<p style="color:var(--mut)">Carregando…</p>';
 if(admErr)return h+'<p style="color:#c0392b">Não foi possível carregar ('+esc(admErr)+').</p>';
-const arr=Object.entries(admData||{}).filter(([id,m])=>m&&m.n&&Array.isArray(m.bk)).map(([id,m])=>{const q=m.bk.reduce((a,b)=>a+b,0);return{...m,id,q,p:q/TOTAL}}).sort((a,b)=>b.p-a.p||(b.t||0)-(a.t||0));
+const arr=Object.entries(admData||{}).filter(([id,m])=>m&&typeof m==="object").map(([id,m])=>{const bk=Array.isArray(m.bk)?m.bk:[],q=bk.reduce((a,b)=>a+(+b||0),0);return{...m,bk,n:String(m.n||"(sem nome)"),id,q,p:q/TOTAL}}).sort((a,b)=>b.p-a.p||(b.t||0)-(a.t||0));
 if(!arr.length)return h+'<p style="color:var(--mut)">Ninguém se cadastrou ainda. Quando os irmãos salvarem o nome no app, eles aparecem aqui.</p>';
 const hoje=day(new Date()),ativos=arr.filter(m=>m.t&&day(new Date(m.t))===hoje).length,med=arr.reduce((a,m)=>a+m.p,0)/arr.length;
 h+='<div class="admsum"><div><b>'+arr.length+'</b><span>na corrida</span></div><div><b>'+pct(med)+'</b><span>média</span></div><div><b>'+ativos+'</b><span>leram hoje</span></div></div>';
 arr.forEach(m=>{
 const done=m.bk.filter((x,i)=>B[i]&&x>=B[i].c).length,going=m.bk.map((x,i)=>B[i]&&x>0&&x<B[i].c?B[i].n+" "+x+"/"+B[i].c:"").filter(Boolean);
 const all=m.bk.map((x,i)=>B[i]&&x>0?(x>=B[i].c?"✅ ":"")+B[i].n+" "+x+"/"+B[i].c:"").filter(Boolean);
-h+='<div class="mem"><div class="mh"><b>'+esc(m.n)+'</b><span>'+pct(m.p)+'</span></div><div class="mpb"><i style="width:'+(m.p*100)+'%"></i></div>'
+h+='<div class="mem"><div class="mh"><b>'+esc(m.n)+(m.id===uid?' <small style="display:inline">(esta conta)</small>':'')+'</b><span>'+pct(m.p)+'</span></div><div class="mpb"><i style="width:'+(m.p*100)+'%"></i></div>'
 +'<small>'+m.q+'/'+TOTAL+' capítulos · '+done+' livros concluídos'+(m.s?' · 🔥 '+m.s+' dias':'')+'</small>'
 +'<small>📍 '+(m.l&&B[m.l.b]?'Parou em: <b>'+B[m.l.b].n+' '+m.l.c+'</b>':'Ainda não começou')+'</small>'
 +(going.length?'<small>📖 Lendo: '+going.slice(0,3).map(esc).join(' · ')+(going.length>3?' · +'+(going.length-3):'')+'</small>':'')
 +(m.t?'<small>Atualizado em '+fmtT(m.t)+'</small>':'')
-+(all.length?'<details><summary>Ver todos os livros lidos</summary><small>'+all.map(esc).join('<br>')+'</small></details>':'')+'<button data-a="admdel" data-id="'+ea(m.id)+'" style="margin-top:8px;padding:8px 12px;border-radius:10px;border:1px solid #c0392b;background:none;color:#c0392b">🗑 Excluir membro</button></div>'});
-return h}
++(all.length?'<details><summary>Ver todos os livros lidos</summary><small>'+all.map(esc).join('<br>')+'</small></details>':'')+'<button data-a="admgen" data-id="'+ea(m.id)+'" style="margin:8px 8px 0 0;padding:8px 12px;border-radius:10px;border:1px solid var(--acc);background:none;color:var(--acc)">🔑 Gerar código de acesso</button><button data-a="admdel" data-id="'+ea(m.id)+'" style="margin-top:8px;padding:8px 12px;border-radius:10px;border:1px solid #c0392b;background:none;color:#c0392b">🗑 Excluir para sempre</button></div>'});
+return h+delDlg()+genDlg()}
 document.getElementById("admbtn").addEventListener("click",()=>{st.v="admin";if(adm&&DB_URL)admLoad();else render();window.scrollTo(0,0)});
 function mark(){
 const k=key(st.b,st.c);
@@ -381,7 +454,13 @@ else if(a==="savename"){const v=(document.getElementById("nm").value||"").trim()
 else if(a==="adminok"){if((document.getElementById("ap").value||"")===ADMIN_PIN){adm=true;admBad=false;ls("mb_adm","1");st.v="admin";admLoad()}else admBad=true}
 else if(a==="admout"){adm=false;ls("mb_adm","0");st.v="home"}
 else if(a==="admload")return admLoad();
-else if(a==="admdel")return admDel(el);
+else if(a==="admdel"){delT=el.dataset.id;delBad=false;render();setTimeout(()=>{const p=document.getElementById("dpw");if(p)p.focus()},50);return}
+else if(a==="delcancel"){delT=null;delBad=false;return render()}
+else if(a==="delgo")return admDelGo();
+else if(a==="admgen"){genT=el.dataset.id;genBad=false;genOut=null;render();setTimeout(()=>{const p=document.getElementById("dpw");if(p)p.focus()},50);return}
+else if(a==="gencancel"){genT=null;genOut=null;genBad=false;return render()}
+else if(a==="gengo")return admGenGo();
+else if(a==="xgen")return xgen();
 else if(a==="restore")return restore();
 else if(a==="aviso")return saveMural();
 else if(a==="today"){st.b=+el.dataset.i;st.c=+el.dataset.c;st.v="chapter"}
@@ -398,6 +477,7 @@ else if(a==="next")return step(1);
 render();window.scrollTo(0,0);
 });
 sync();render();
+const rmv=ls("mb_removed");if(rmv==="1"||rmv==="2"){ls("mb_removed","0");setTimeout(()=>toast(rmv==="2"?"Esta conta foi aberta em outro aparelho. Você foi desconectado.":"Sua conta foi excluída. Digite seu nome para criar uma nova."),400)}
 </script>
 </body>
 </html>
