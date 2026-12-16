@@ -152,6 +152,7 @@ h+='<div class="top"><button class="back" data-a="book" data-i="'+st.b+'">← '+
 const V=(D[st.b]||[])[st.c-1]||[];
 h+='<div class="fsr"><span>Almeida Revista e Corrigida</span><span style="flex:1"></span><button data-a="fsm">A−</button><button data-a="fsp">A+</button></div>';
 h+=audBar();
+h+='<a target="_blank" rel="noopener" style="display:block;text-align:center;margin:10px 0;padding:11px;border-radius:12px;border:1px solid var(--acc);color:var(--acc);font-weight:700;text-decoration:none" href="https://www.bible.com/bible/129/'+"GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV".split(" ")[st.b]+'.'+st.c+'.NVI">📖 Ler este capítulo na NVI</a>';
 h+='<div class="read" style="font-size:'+fs+'px">'+(V.length?V.map((v,k)=>{const i=v.indexOf("|");return '<p class="v" id="v'+k+'"><sup>'+v.slice(0,i)+'</sup>'+esc(v.slice(i+1))+'</p>'}).join(""):"Texto indisponível.")+'</div>';
 h+='<div class="row"><button data-a="prev">‹ Anterior</button><button class="main" data-a="mark">'+(d?"Lido ✓ (desfazer)":"Marcar como lido ✓")+'</button><button data-a="next">Próximo ›</button></div>';
 h+=waCh();h+=wa(st.b);
