@@ -140,7 +140,7 @@ function render(){
 if(!aud.keep&&(aud.on||!AU.paused)&&(st.v!=="chapter"||(aud.on&&(aud.b!==st.b||aud.c!==st.c))||(!AU.paused&&(nar.b!==st.b||nar.c!==st.c))))stopAud();
 const a=document.getElementById("app");let h="";
 if(st.v==="admin"){h+=admView()}else if(st.v==="home"){
-h+=(name&&!editN)?'<div class="hi"><span>👤 '+esc(name)+'</span><button data-a="editname">Alterar nome</button></div><label style="display:flex;align-items:center;gap:10px;margin:8px 0;cursor:pointer">'+avatar(ls("mb_foto"),name)+'<span style="color:var(--acc)">📷 '+(ls("mb_foto")?"Trocar":"Adicionar")+' foto (aparece na corrida para todos)</span><input type="file" accept="image/*" id="foto" hidden></label>':'<p style="margin:10px 0 0;color:var(--mut)">Cadastre seu nome para entrar na corrida e enviar suas conquistas ao WhatsApp:<br><small>Seu nome, sua foto e seu progresso ficam visíveis para todos os participantes.</small></p>'+nameBox();
+h+=(name&&!editN)?'<div class="hi"><span>👤 '+esc(name)+'</span><span><button data-a="editname">Alterar nome</button> <button data-a="sair" style="color:#c0392b">🚪 Sair</button></span></div><label style="display:flex;align-items:center;gap:10px;margin:8px 0;cursor:pointer">'+avatar(ls("mb_foto"),name)+'<span style="color:var(--acc)">📷 '+(ls("mb_foto")?"Trocar":"Adicionar")+' foto (aparece na corrida para todos)</span><input type="file" accept="image/*" id="foto" hidden></label>':'<p style="margin:10px 0 0;color:var(--mut)">Cadastre seu nome para entrar na corrida e enviar suas conquistas ao WhatsApp:<br><small>Seu nome, sua foto e seu progresso ficam visíveis para todos os participantes.</small></p>'+nameBox();
 h+=accountBox();
 h+=muralBox()+todayBox()+medalBox()+notesBox();
 h+='<div class="tabs"><button class="tab '+(st.t==="at"?"on":"")+'" data-a="tab" data-v="at">Antigo Testamento</button><button class="tab '+(st.t==="nt"?"on":"")+'" data-a="tab" data-v="nt">Novo Testamento</button><button class="tab '+(st.t==="mk"?"on":"")+'" data-a="tab" data-v="mk">🏁 Marcador</button><button class="tab '+(st.t==="cr"?"on":"")+'" data-a="tab" data-v="cr">🏆 Corrida</button></div>';
@@ -166,7 +166,7 @@ h+='<div class="row"><button data-a="prev">‹ Anterior</button><button class="m
 h+=waCh();h+=wa(st.b);
 h+='<button class="menu" data-a="home">🏠 Voltar ao menu</button>';
 }
-a.innerHTML=h;header();hl();
+h+=sairDlg();a.innerHTML=h;header();hl();
 }
 const SS=window.speechSynthesis;
 let aud={on:false,paused:false,i:-1,rate:1,next:false,tok:0,b:-1,c:0,keep:false,v:null};
@@ -232,7 +232,7 @@ return s}
 const DB_URL="https://maratona1992-7fd60-default-rtdb.firebaseio.com";        // ← COLE AQUI o endereço do Firebase Realtime Database (ex.: https://meu-projeto-default-rtdb.firebaseio.com)
 const ADMIN_PIN="979429"; // ← TROQUE pela senha dos administradores
 let adm=ls("mb_adm")==="1",admData=null,admErr="",admBusy=false,admBad=false;
-let delT=null,delBad=false,delBusy=false,genT=null,genBad=false,genBusy=false,genOut=null;
+let delT=null,delBad=false,delBusy=false,genT=null,genBad=false,genBusy=false,genOut=null,sairQ=false,sairBusy=false;
 const uid=(()=>{let u=ls("mb_uid");if(!u){u="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);ls("mb_uid",u)}return u})();
 let last=null;try{last=JSON.parse(ls("mb_last")||"null")}catch(e){}
 function calcLast(){let r=null;read.forEach(k=>{const [b,c]=k.split("-").map(Number);if(!r||b>r.b||(b===r.b&&c>r.c))r={b,c}});return r}
@@ -344,6 +344,15 @@ function genDlg(){
 if(!genT||!admData||!admData[genT])return"";
 const m=admData[genT];
 return '<div class="dlg"><div class="dbox"><h3>🔑 Código de acesso</h3><p><b>'+esc(String(m.n||"(sem nome)"))+'</b><br><small>O código vale 10 minutos e só pode ser usado uma vez. Quando for usado, o aparelho que estava com essa conta é desconectado.</small></p>'+(genOut?'<p style="text-align:center;margin:14px 0"><b style="font-size:26px;letter-spacing:.14em">'+esc(genOut.c)+'</b></p><div class="row"><button class="main" data-a="gencancel">Fechar</button></div>':'<input id="dpw" type="password" placeholder="Senha do administrador" autocomplete="off">'+(genBad?'<p style="color:#c0392b;margin:6px 0">Senha incorreta.</p>':'')+'<div class="row" style="margin-top:12px"><button data-a="gencancel">Cancelar</button><button class="main" data-a="gengo">'+(genBusy?"Gerando…":"Gerar código")+'</button></div>')+'</div></div>'}
+function sairDlg(){
+if(!sairQ)return"";
+return '<div class="dlg"><div class="dbox"><h3>🚪 Sair da conta?</h3><p>Seu progresso fica guardado online. Este aparelho será desconectado.</p><p><small>Para entrar de novo você vai precisar de um código novo, gerado em outro aparelho onde a conta esteja aberta ou pelo administrador.</small></p><div class="row" style="margin-top:12px"><button data-a="sairno">Cancelar</button><button class="main" data-a="sairgo" style="background:#c0392b;border-color:#c0392b">'+(sairBusy?"Saindo…":"Sair")+'</button></div></div></div>'}
+async function sairGo(){
+if(sairBusy)return;sairBusy=true;render();
+try{clearTimeout(sync.h);if(DB_URL&&name)await push()}
+catch(e){sairBusy=false;sairQ=false;toast("Sem internet: seu último progresso pode não ter sido salvo. Conecte e tente de novo.");return render()}
+try{const x=ls("mb_xh");if(x&&DB_URL)await fetch(dbu("/codigos/"+x),{method:"DELETE"})}catch(e){}
+ls("mb_adm","0");wipeLocal(true,"3")}
 function delDlg(){
 if(!delT||!admData||!admData[delT])return"";
 const m=admData[delT],me=delT===uid;
@@ -410,7 +419,7 @@ function admView(){
 let h='<div class="top"><button class="back" data-a="home">🏠 Menu</button>'+(adm?'<button class="back" data-a="admout">Sair do admin</button>':'')+'</div><h2 style="margin:4px 0 10px">🔑 Administradores</h2>';
 if(!adm)return h+'<p style="color:var(--mut)">Digite a senha dos administradores:</p><div class="nm"><input id="ap" type="password" placeholder="Senha" autocomplete="off"><button data-a="adminok">Entrar</button></div>'+(admBad?'<p style="color:#c0392b">Senha incorreta.</p>':'');
 if(!DB_URL)return h+'<p>Para ver o progresso de todos os membros, o app precisa de um banco de dados online gratuito:</p><ol style="line-height:1.6"><li>Crie um projeto em firebase.google.com</li><li>Ative o <b>Realtime Database</b> (modo de teste)</li><li>Copie o endereço dele (termina em <b>firebaseio.com</b>)</li><li>Cole no começo do script, em <b>DB_URL</b>, e publique o app de novo</li></ol><p style="color:var(--mut)">Depois disso, cada irmão que cadastrar o nome já passa a aparecer aqui.</p>';
-h+='<button class="menu" style="margin:0 0 8px" data-a="admload">🔄 Atualizar</button>';
+h+='<button class="menu" style="margin:0 0 8px" data-a="admload">🔄 Atualizar</button>'+(name?'<button class="menu" style="margin:0 0 8px;color:#c0392b;border-color:#c0392b" data-a="sair">🚪 Sair da conta neste aparelho</button>':'');
 if(admBusy&&!admData)return h+'<p style="color:var(--mut)">Carregando…</p>';
 if(admErr)return h+'<p style="color:#c0392b">Não foi possível carregar ('+esc(admErr)+').</p>';
 const arr=Object.entries(admData||{}).filter(([id,m])=>m&&typeof m==="object").map(([id,m])=>{const bk=Array.isArray(m.bk)?m.bk:[],q=bk.reduce((a,b)=>a+(+b||0),0);return{...m,bk,n:String(m.n||"(sem nome)"),id,q,p:q/TOTAL}}).sort((a,b)=>b.p-a.p||(b.t||0)-(a.t||0));
@@ -457,6 +466,9 @@ else if(a==="admload")return admLoad();
 else if(a==="admdel"){delT=el.dataset.id;delBad=false;render();setTimeout(()=>{const p=document.getElementById("dpw");if(p)p.focus()},50);return}
 else if(a==="delcancel"){delT=null;delBad=false;return render()}
 else if(a==="delgo")return admDelGo();
+else if(a==="sair"){sairQ=true;return render()}
+else if(a==="sairno"){sairQ=false;return render()}
+else if(a==="sairgo")return sairGo();
 else if(a==="admgen"){genT=el.dataset.id;genBad=false;genOut=null;render();setTimeout(()=>{const p=document.getElementById("dpw");if(p)p.focus()},50);return}
 else if(a==="gencancel"){genT=null;genOut=null;genBad=false;return render()}
 else if(a==="gengo")return admGenGo();
@@ -477,7 +489,7 @@ else if(a==="next")return step(1);
 render();window.scrollTo(0,0);
 });
 sync();render();
-const rmv=ls("mb_removed");if(rmv==="1"||rmv==="2"){ls("mb_removed","0");setTimeout(()=>toast(rmv==="2"?"Esta conta foi aberta em outro aparelho. Você foi desconectado.":"Sua conta foi excluída. Digite seu nome para criar uma nova."),400)}
+const rmv=ls("mb_removed");if(rmv==="1"||rmv==="2"||rmv==="3"){ls("mb_removed","0");setTimeout(()=>toast(rmv==="3"?"Você saiu da conta. Para entrar de novo, use um código de uso único.":rmv==="2"?"Esta conta foi aberta em outro aparelho. Você foi desconectado.":"Sua conta foi excluída. Digite seu nome para criar uma nova."),400)}
 </script>
 </body>
 </html>
