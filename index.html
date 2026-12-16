@@ -135,6 +135,7 @@ if(!aud.keep&&(aud.on||!AU.paused)&&(st.v!=="chapter"||(aud.on&&(aud.b!==st.b||a
 const a=document.getElementById("app");let h="";
 if(st.v==="admin"){h+=admView()}else if(st.v==="home"){
 h+=(name&&!editN)?'<div class="hi"><span>👤 '+esc(name)+'</span><button data-a="editname">Alterar nome</button></div><label style="display:flex;align-items:center;gap:10px;margin:8px 0;cursor:pointer">'+avatar(ls("mb_foto"),name)+'<span style="color:var(--acc)">📷 '+(ls("mb_foto")?"Trocar":"Adicionar")+' foto (aparece na corrida para todos)</span><input type="file" accept="image/*" id="foto" hidden></label>':'<p style="margin:10px 0 0;color:var(--mut)">Cadastre seu nome para entrar na corrida e enviar suas conquistas ao WhatsApp:<br><small>Seu nome e seu progresso ficam visíveis para os administradores.</small></p>'+nameBox();
+h+=accountBox();
 h+='<div class="tabs"><button class="tab '+(st.t==="at"?"on":"")+'" data-a="tab" data-v="at">Antigo Testamento</button><button class="tab '+(st.t==="nt"?"on":"")+'" data-a="tab" data-v="nt">Novo Testamento</button><button class="tab '+(st.t==="mk"?"on":"")+'" data-a="tab" data-v="mk">🏁 Marcador</button><button class="tab '+(st.t==="cr"?"on":"")+'" data-a="tab" data-v="cr">🏆 Corrida</button></div>';
 if(st.t==="cr")h+=raceView();
 if(st.t==="mk")h+=marker();
@@ -228,7 +229,39 @@ let last=null;try{last=JSON.parse(ls("mb_last")||"null")}catch(e){}
 function calcLast(){let r=null;read.forEach(k=>{const [b,c]=k.split("-").map(Number);if(!r||b>r.b||(b===r.b&&c>r.c))r={b,c}});return r}
 if(!last&&read.size)last=calcLast();
 const dbu=p=>DB_URL.replace(/\/+$/,"")+p+".json";
-function sync(){if(!DB_URL||!name)return;clearTimeout(sync.h);sync.h=setTimeout(()=>{const rec={n:name,bk:B.map((b,i)=>bookRead(i)),l:last,s:streak.n,t:Date.now(),f:ls("mb_foto")||null};try{fetch(dbu("/membros/"+uid),{method:"PUT",body:JSON.stringify(rec),keepalive:true}).catch(()=>{})}catch(e){}},600)}
+const AB="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function myCode(){let c=ls("mb_code");if(!c){c=[...crypto.getRandomValues(new Uint8Array(10))].map(x=>AB[x%AB.length]).join("");ls("mb_code",c)}return c}
+async function hashCode(c){const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(c));return[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+function getBase(){try{return new Set(JSON.parse(ls("mb_base")||"[]"))}catch(e){return new Set()}}
+let syncQ=Promise.resolve();
+function sync(){if(!DB_URL||!name)return;clearTimeout(sync.h);sync.h=setTimeout(()=>{syncQ=syncQ.then(push).catch(()=>{})},600)}
+async function push(){
+const g=await fetch(dbu("/membros/"+uid));if(!g.ok)return;const old=await g.json();
+let changed=false;
+if(old&&old.rd){const base=getBase(),there=new Set(old.rd);
+there.forEach(k=>{if(!base.has(k)&&!read.has(k)){read.add(k);changed=true}});
+base.forEach(k=>{if(!there.has(k)&&read.has(k)){read.delete(k);changed=true}})}
+if(old&&old.f&&!ls("mb_foto")){ls("mb_foto",old.f);changed=true}
+const rd=[...read];
+const rec={n:name,bk:B.map((b,i)=>bookRead(i)),rd,h:await hashCode(myCode()),sk:streak,l:last,s:streak.n,t:Date.now(),f:ls("mb_foto")||null};
+const r=await fetch(dbu("/membros/"+uid),{method:"PUT",body:JSON.stringify(rec),keepalive:JSON.stringify(rec).length<60000});
+if(r.ok){ls("mb_base",JSON.stringify(rd));ls("mb_read",JSON.stringify(rd))}
+if(changed&&st.v==="home")render()}
+async function restore(){
+const c=(document.getElementById("cod").value||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+if(c.length!==10)return toast("O código tem 10 letras e números");
+try{const h=await hashCode(c),r=await fetch(dbu("/membros"));if(!r.ok)throw 0;
+const hit=Object.entries(await r.json()||{}).find(([id,m])=>m&&m.h===h);
+if(!hit)return toast("Código não encontrado");
+const [id,m]=hit,same=(name||"").trim().toLowerCase()===String(m.n).trim().toLowerCase();
+const rd=[...new Set([...(m.rd||[]),...(same?read:[])])];
+clearTimeout(sync.h);
+ls("mb_uid",id);ls("mb_code",c);ls("mb_name",m.n);ls("mb_read",JSON.stringify(rd));ls("mb_base",JSON.stringify(m.rd||[]));
+ls("mb_streak",JSON.stringify(m.sk||streak));ls("mb_last",JSON.stringify(m.l||null));ls("mb_foto",m.f||"");
+location.reload()}catch(e){toast("Não foi possível entrar. Verifique a internet.")}}
+function accountBox(){return'<details style="margin:8px 0"><summary style="color:var(--acc);font-weight:600">🔑 Acessar em outro aparelho</summary>'+(name?'<p>Seu código: <b style="font-size:20px;letter-spacing:.12em">'+esc(myCode())+'</b><br><small>Não compartilhe: quem tiver o código entra na sua conta.</small></p>':'')+'<p style="margin:6px 0">Já tem conta? Digite o código dela:</p><div class="nm"><input id="cod" maxlength="14" autocomplete="off"><button data-a="restore">Entrar</button></div></details>'}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
+setTimeout(sync,0);
 const fmtT=t=>{const d=new Date(t);return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})};
 const pct=p=>(p*100).toFixed(p>0&&p<.1?1:0)+"%";
 async function admLoad(){if(!DB_URL)return;admBusy=true;admErr="";render();try{const r=await fetch(dbu("/membros"));if(!r.ok)throw new Error("HTTP "+r.status);admData=(await r.json())||{}}catch(e){admErr=e.message}admBusy=false;render()}
@@ -306,6 +339,7 @@ else if(a==="adminok"){if((document.getElementById("ap").value||"")===ADMIN_PIN)
 else if(a==="admout"){adm=false;ls("mb_adm","0");st.v="home"}
 else if(a==="admload")return admLoad();
 else if(a==="admdel")return admDel(el);
+else if(a==="restore")return restore();
 else if(a==="aplay")return aplay();
 else if(a==="nplay")return nplay();
 else if(a==="acfg"){cfgOpen=!cfgOpen;return render()}
