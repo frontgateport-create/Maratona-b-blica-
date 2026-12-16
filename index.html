@@ -135,8 +135,9 @@ function render(){
 if(!aud.keep&&(aud.on||!AU.paused)&&(st.v!=="chapter"||(aud.on&&(aud.b!==st.b||aud.c!==st.c))||(!AU.paused&&(nar.b!==st.b||nar.c!==st.c))))stopAud();
 const a=document.getElementById("app");let h="";
 if(st.v==="admin"){h+=admView()}else if(st.v==="home"){
-h+=(name&&!editN)?'<div class="hi"><span>👤 '+esc(name)+'</span><button data-a="editname">Alterar nome</button></div><label style="display:flex;align-items:center;gap:10px;margin:8px 0;cursor:pointer">'+avatar(ls("mb_foto"),name)+'<span style="color:var(--acc)">📷 '+(ls("mb_foto")?"Trocar":"Adicionar")+' foto (aparece na corrida para todos)</span><input type="file" accept="image/*" id="foto" hidden></label>':'<p style="margin:10px 0 0;color:var(--mut)">Cadastre seu nome para entrar na corrida e enviar suas conquistas ao WhatsApp:<br><small>Seu nome e seu progresso ficam visíveis para os administradores.</small></p>'+nameBox();
+h+=(name&&!editN)?'<div class="hi"><span>👤 '+esc(name)+'</span><button data-a="editname">Alterar nome</button></div><label style="display:flex;align-items:center;gap:10px;margin:8px 0;cursor:pointer">'+avatar(ls("mb_foto"),name)+'<span style="color:var(--acc)">📷 '+(ls("mb_foto")?"Trocar":"Adicionar")+' foto (aparece na corrida para todos)</span><input type="file" accept="image/*" id="foto" hidden></label>':'<p style="margin:10px 0 0;color:var(--mut)">Cadastre seu nome para entrar na corrida e enviar suas conquistas ao WhatsApp:<br><small>Seu nome, sua foto e seu progresso ficam visíveis para todos os participantes.</small></p>'+nameBox();
 h+=accountBox();
+h+=muralBox()+todayBox()+medalBox()+notesBox();
 h+='<div class="tabs"><button class="tab '+(st.t==="at"?"on":"")+'" data-a="tab" data-v="at">Antigo Testamento</button><button class="tab '+(st.t==="nt"?"on":"")+'" data-a="tab" data-v="nt">Novo Testamento</button><button class="tab '+(st.t==="mk"?"on":"")+'" data-a="tab" data-v="mk">🏁 Marcador</button><button class="tab '+(st.t==="cr"?"on":"")+'" data-a="tab" data-v="cr">🏆 Corrida</button></div>';
 if(st.t==="cr")h+=raceView();
 if(st.t==="mk")h+=marker();
@@ -154,6 +155,7 @@ const V=(D[st.b]||[])[st.c-1]||[];
 h+='<div class="fsr"><span>Almeida Revista e Corrigida</span><span style="flex:1"></span><button data-a="fsm">A−</button><button data-a="fsp">A+</button></div>';
 h+=audBar();
 h+='<a target="_blank" rel="noopener" style="display:block;text-align:center;margin:10px 0;padding:11px;border-radius:12px;border:1px solid var(--acc);color:var(--acc);font-weight:700;text-decoration:none" href="https://www.bible.com/bible/129/'+"GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV".split(" ")[st.b]+'.'+st.c+'.NVI">📖 Ler este capítulo na NVI</a>';
+h+='<details class="mem"><summary>⭐ Versículo favorito e anotações</summary><textarea id="nota" rows="3" style="width:100%;box-sizing:border-box;margin-top:8px" placeholder="Escreva aqui (salvo só neste aparelho)">'+esc(notes()[key(st.b,st.c)]||"")+'</textarea></details>';
 h+='<div class="read" style="font-size:'+fs+'px">'+(V.length?V.map((v,k)=>{const i=v.indexOf("|");return '<p class="v" id="v'+k+'"><sup>'+v.slice(0,i)+'</sup>'+esc(v.slice(i+1))+'</p>'}).join(""):"Texto indisponível.")+'</div>';
 h+='<div class="row"><button data-a="prev">‹ Anterior</button><button class="main" data-a="mark">'+(d?"Lido ✓ (desfazer)":"Marcar como lido ✓")+'</button><button data-a="next">Próximo ›</button></div>';
 h+=waCh();h+=wa(st.b);
@@ -244,7 +246,8 @@ there.forEach(k=>{if(!base.has(k)&&!read.has(k)){read.add(k);changed=true}});
 base.forEach(k=>{if(!there.has(k)&&read.has(k)){read.delete(k);changed=true}})}
 if(old&&old.f&&!ls("mb_foto")){ls("mb_foto",old.f);changed=true}
 const rd=[...read];
-const rec={n:name,bk:B.map((b,i)=>bookRead(i)),rd,h:await hashCode(myCode()),sk:streak,l:last,s:streak.n,t:Date.now(),f:ls("mb_foto")||null};
+const wk=week();if(old&&old.wk&&old.wk.w===wk.w){wk.k=[...new Set([...wk.k,...(old.wk.k||[])])];ls("mb_week",JSON.stringify(wk))}
+const rec={n:name,bk:B.map((b,i)=>bookRead(i)),wk:{w:wk.w,k:wk.k.filter(k=>read.has(k))},rd,h:await hashCode(myCode()),sk:streak,l:last,s:streak.n,t:Date.now(),f:ls("mb_foto")||null};
 const r=await fetch(dbu("/membros/"+uid),{method:"PUT",body:JSON.stringify(rec),keepalive:JSON.stringify(rec).length<60000});
 if(r.ok){ls("mb_base",JSON.stringify(rd));ls("mb_read",JSON.stringify(rd))}
 if(changed&&st.v==="home")render()}
@@ -281,6 +284,10 @@ if(raceErr)h+='<p style="color:#c0392b">Não foi possível carregar: '+esc(raceE
 if(!race)return h+(raceErr?"":'<p>Carregando…</p>');
 const arr=Object.entries(race).filter(([id,m])=>m&&m.n&&Array.isArray(m.bk)).map(([id,m])=>({...m,id,q:m.bk.reduce((a,b)=>a+b,0)})).sort((a,b)=>b.q-a.q);
 if(!arr.length)return h+'<p>Ninguém na corrida ainda.</p>';
+const w=week().w,sem=arr.map(m=>({n:m.n,q:m.wk&&m.wk.w===w?(m.wk.k||[]).length:0})).filter(m=>m.q).sort((a,b)=>b.q-a.q);
+h+='<div class="mem"><b>🗓 Corrida da semana</b><p>'+(sem.length?sem.map((m,i)=>(i+1)+'º '+esc(m.n)+' — '+m.q+' cap.').join('<br>'):'Ninguém leu ainda nesta semana.')+'</p></div>';
+const soma=arr.reduce((a,m)=>a+m.q,0),meta=TOTAL*arr.length;
+h+='<div class="mem"><b>⛪ Meta da igreja</b><div class="mpb"><i style="width:'+(soma/meta*100)+'%"></i></div><small>'+soma+' de '+meta+' capítulos lidos juntos</small></div>';
 let pos=0,ant=-1;
 arr.forEach((m,i)=>{if(m.q!==ant){pos=i+1;ant=m.q}const p=m.q/TOTAL;
 h+='<div class="mem"'+(m.id===uid?' style="border:2px solid var(--acc)"':'')+'><div style="display:flex;align-items:center;gap:10px"><b>'+(["🥇","🥈","🥉"][pos-1]||pos+"º")+'</b>'+avatar(m.f,m.n)+'<b style="flex:1">'+esc(m.n)+'</b><span>'+pct(p)+'</span></div><div class="mpb"><i style="width:'+(p*100)+'%"></i></div><small>'+m.q+'/'+TOTAL+' capítulos</small></div>'});
@@ -291,6 +298,41 @@ const img=new Image(),url=URL.createObjectURL(e.target.files[0]);
 img.onload=()=>{const c=document.createElement("canvas");c.width=c.height=128;const m=Math.min(img.width,img.height);c.getContext("2d").drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,128,128);URL.revokeObjectURL(url);ls("mb_foto",c.toDataURL("image/jpeg",.8));sync();render();toast("Foto salva ✓")};
 img.onerror=()=>toast("Não foi possível abrir essa imagem");
 img.src=url});
+const dia=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+function todayBox(){
+const now=new Date(),hoje=dia(now);
+let fim=ls("mb_goal");if(!fim){const d=new Date(now);d.setFullYear(d.getFullYear()+1);fim=dia(d);ls("mb_goal",fim)}
+let t=null;try{t=JSON.parse(ls("mb_today"))}catch(e){}
+if(!t||t.d!==hoje||t.f!==fim){
+const falta=[];B.forEach((b,i)=>{for(let c=1;c<=b.c;c++)if(!read.has(key(i,c)))falta.push([i,c])});
+const dias=Math.max(1,Math.round((new Date(fim+"T00:00")-new Date(hoje+"T00:00"))/864e5)+1);
+t={d:hoje,f:fim,k:falta.slice(0,Math.ceil(falta.length/dias))};ls("mb_today",JSON.stringify(t))}
+let h='<div class="mem"><b>📅 Leitura de hoje</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">';
+t.k.forEach(([i,c])=>h+='<button class="tab" style="flex:none" data-a="today" data-i="'+i+'" data-c="'+c+'">'+(read.has(key(i,c))?"✅ ":"")+esc(B[i].n)+' '+c+'</button>');
+if(!t.k.length)h+='Você já leu a Bíblia toda! 🎉';
+return h+'</div><label><small>Quero terminar em </small><input type="date" id="meta" value="'+fim+'" min="'+hoje+'"></label></div>'}
+function medalBox(){
+let got=[];try{got=JSON.parse(ls("mb_medals")||"[]")}catch(e){}
+const add=m=>{if(!got.includes(m))got.push(m)};
+if(streak.n>=7)add("🔥 7 dias seguidos");
+if(streak.n>=30)add("🏅 30 dias seguidos");
+B.forEach((b,i)=>{if(bookRead(i)>=b.c)add("📗 "+b.n)});
+ls("mb_medals",JSON.stringify(got));
+const txt="Minhas medalhas na Maratona Bíblica: "+got.join(", ");
+return'<details class="mem"><summary><b>🏆 Minhas medalhas ('+got.length+')</b></summary><p>'+(got.length?got.map(esc).join("<br>"):"Conclua um livro ou leia 7 dias seguidos para ganhar a primeira.")+'</p>'+(got.length?'<a target="_blank" rel="noopener" style="color:var(--acc)" href="https://wa.me/?text='+encodeURIComponent(txt)+'">Compartilhar no WhatsApp</a>':"")+'</details>'}
+document.getElementById("app").addEventListener("change",e=>{if(e.target.id==="meta"&&e.target.value){ls("mb_goal",e.target.value);render()}});
+function week(){const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);const w=dia(d);let o=null;try{o=JSON.parse(ls("mb_week"))}catch(e){}return o&&o.w===w?o:{w,k:[]}}
+function notes(){try{return JSON.parse(ls("mb_notes")||"{}")}catch(e){return{}}}
+function notesBox(){const n=notes(),l=[];B.forEach((b,i)=>{for(let c=1;c<=b.c;c++){const t=n[key(i,c)];if(t)l.push('<button class="tab" data-a="today" data-i="'+i+'" data-c="'+c+'">'+esc(b.n)+' '+c+'</button><br>'+esc(t))}});
+return l.length?'<details class="mem"><summary><b>⭐ Minhas anotações</b></summary><p>'+l.join('<br><br>')+'</p></details>':""}
+let mural=ls("mb_mural")||"";
+function muralBox(){return(mural?'<div class="mem"><b>📢 Recado</b><p style="white-space:pre-wrap">'+esc(mural)+'</p></div>':"")+(adm?'<div class="mem"><b>Escrever recado (ADM)</b><textarea id="aviso" rows="3" style="width:100%;box-sizing:border-box">'+esc(mural)+'</textarea><button class="tab" data-a="aviso">Publicar</button></div>':"")}
+async function loadMural(){try{const r=await fetch(dbu("/mural"));if(!r.ok)return;const t=String(await r.json()||"");if(t!==mural){mural=t;ls("mb_mural",t);if(st.v==="home")render()}}catch(e){}}
+async function saveMural(){const t=document.getElementById("aviso").value.trim();try{const r=await fetch(dbu("/mural"),{method:"PUT",body:JSON.stringify(t)});if(!r.ok)throw 0;mural=t;ls("mb_mural",t);render();toast("Recado publicado")}catch(e){toast("Não foi possível publicar. Verifique a internet e as regras do Firebase.")}}
+document.getElementById("app").addEventListener("input",e=>{if(e.target.id==="nota"){const n=notes(),k=key(st.b,st.c);if(e.target.value)n[k]=e.target.value;else delete n[k];ls("mb_notes",JSON.stringify(n))}});
+setTimeout(loadMural,0);
+window.addEventListener("online",()=>{sync();loadMural()});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 function admView(){
 let h='<div class="top"><button class="back" data-a="home">🏠 Menu</button>'+(adm?'<button class="back" data-a="admout">Sair do admin</button>':'')+'</div><h2 style="margin:4px 0 10px">🔑 Administradores</h2>';
 if(!adm)return h+'<p style="color:var(--mut)">Digite a senha dos administradores:</p><div class="nm"><input id="ap" type="password" placeholder="Senha" autocomplete="off"><button data-a="adminok">Entrar</button></div>'+(admBad?'<p style="color:#c0392b">Senha incorreta.</p>':'');
@@ -316,7 +358,7 @@ document.getElementById("admbtn").addEventListener("click",()=>{st.v="admin";if(
 function mark(){
 const k=key(st.b,st.c);
 if(read.has(k)){read.delete(k);last=calcLast();ls("mb_last",JSON.stringify(last));save();render();return}
-read.add(k);last={b:st.b,c:st.c};ls("mb_last",JSON.stringify(last));
+read.add(k);const w=week();w.k.push(k);ls("mb_week",JSON.stringify(w));last={b:st.b,c:st.c};ls("mb_last",JSON.stringify(last));
 const t=day(new Date()),y=new Date();y.setDate(y.getDate()-1);
 if(streak.last!==t){streak.n=streak.last===day(y)?streak.n+1:1;streak.last=t}
 save();render();
@@ -341,6 +383,8 @@ else if(a==="admout"){adm=false;ls("mb_adm","0");st.v="home"}
 else if(a==="admload")return admLoad();
 else if(a==="admdel")return admDel(el);
 else if(a==="restore")return restore();
+else if(a==="aviso")return saveMural();
+else if(a==="today"){st.b=+el.dataset.i;st.c=+el.dataset.c;st.v="chapter"}
 else if(a==="aplay")return aplay();
 else if(a==="nplay")return nplay();
 else if(a==="acfg"){cfgOpen=!cfgOpen;return render()}
