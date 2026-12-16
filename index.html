@@ -6,9 +6,7 @@
 <title>Maratona Bíblica</title>
 <meta name="claude:search" content="Protótipo de app de leitura bíblica em formato de maratona. Uma lista dos 66 livros com o texto bíblico com capítulos que o leitor marca como lidos, enquanto um corredor animado avança por uma pista até a linha de chegada. Mostra progresso, sequência de dias e conquistas por livro. Inclui um marcador colorido dos livros, no estilo do marcador impresso da igreja. Lê o capítulo em voz alta e tem link para ouvir a narração. Visual claro e escuro, pensado para celular.">
 <style>
-:root{--bg:#f6f3ec;--card:#fff;--ink:#1f2a24;--mut:#6b756e;--acc:#2f7d4f;--line:#e2ddd0;--l:84%;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a16;--card:#1d2621;--ink:#eaf0ea;--mut:#9aa89f;--acc:#5fc189;--line:#2c3932;--l:24%}}
-:root[data-theme="dark"]{--bg:#141a16;--card:#1d2621;--ink:#eaf0ea;--mut:#9aa89f;--acc:#5fc189;--line:#2c3932;--l:24%}
+:root{color-scheme:light;--bg:#f7fbff;--card:#fff;--ink:#1f2a37;--mut:#5f6b7a;--acc:#1f7fd1;--line:#dbe7f3;--l:90%;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -61,7 +59,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .aud button,.aud select{padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
 .aud .pl{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
 .aud label{font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center}
-.v.hl{background:rgba(47,160,95,.22);border-radius:8px}
+.v.hl{background:rgba(31,127,209,.18);border-radius:8px}
 .admtop{display:flex;justify-content:flex-end;margin:0 0 6px}
 .admtop button{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:600}
 .admsum{display:flex;gap:8px;margin:8px 0}.admsum div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.admsum b{display:block;font-size:20px}.admsum span{font-size:12px;color:var(--mut)}
@@ -136,10 +134,11 @@ function render(){
 if(!aud.keep&&(aud.on||!AU.paused)&&(st.v!=="chapter"||(aud.on&&(aud.b!==st.b||aud.c!==st.c))||(!AU.paused&&(nar.b!==st.b||nar.c!==st.c))))stopAud();
 const a=document.getElementById("app");let h="";
 if(st.v==="admin"){h+=admView()}else if(st.v==="home"){
-h+=(name&&!editN)?'<div class="hi"><span>👤 '+esc(name)+'</span><button data-a="editname">Alterar nome</button></div>':'<p style="margin:10px 0 0;color:var(--mut)">Cadastre seu nome para entrar na corrida e enviar suas conquistas ao WhatsApp:<br><small>Seu nome e seu progresso ficam visíveis para os administradores.</small></p>'+nameBox();
-h+='<div class="tabs"><button class="tab '+(st.t==="at"?"on":"")+'" data-a="tab" data-v="at">Antigo Testamento</button><button class="tab '+(st.t==="nt"?"on":"")+'" data-a="tab" data-v="nt">Novo Testamento</button><button class="tab '+(st.t==="mk"?"on":"")+'" data-a="tab" data-v="mk">🏁 Marcador</button></div>';
+h+=(name&&!editN)?'<div class="hi"><span>👤 '+esc(name)+'</span><button data-a="editname">Alterar nome</button></div><label style="display:flex;align-items:center;gap:10px;margin:8px 0;cursor:pointer">'+avatar(ls("mb_foto"),name)+'<span style="color:var(--acc)">📷 '+(ls("mb_foto")?"Trocar":"Adicionar")+' foto (aparece na corrida para todos)</span><input type="file" accept="image/*" id="foto" hidden></label>':'<p style="margin:10px 0 0;color:var(--mut)">Cadastre seu nome para entrar na corrida e enviar suas conquistas ao WhatsApp:<br><small>Seu nome e seu progresso ficam visíveis para os administradores.</small></p>'+nameBox();
+h+='<div class="tabs"><button class="tab '+(st.t==="at"?"on":"")+'" data-a="tab" data-v="at">Antigo Testamento</button><button class="tab '+(st.t==="nt"?"on":"")+'" data-a="tab" data-v="nt">Novo Testamento</button><button class="tab '+(st.t==="mk"?"on":"")+'" data-a="tab" data-v="mk">🏁 Marcador</button><button class="tab '+(st.t==="cr"?"on":"")+'" data-a="tab" data-v="cr">🏆 Corrida</button></div>';
+if(st.t==="cr")h+=raceView();
 if(st.t==="mk")h+=marker();
-B.forEach((b,i)=>{if(st.t==="mk"||(st.t==="at")!==(i<39))return;const n=bookRead(i);
+B.forEach((b,i)=>{if(st.t==="mk"||st.t==="cr"||(st.t==="at")!==(i<39))return;const n=bookRead(i);
 h+='<button class="book" data-a="book" data-i="'+i+'"><div><b>'+b.n+(n===b.c?" ✅":"")+'</b><small>'+n+"/"+b.c+'</small></div><div class="bar" style="display:block"><i style="width:'+(n/b.c*100)+'%"></i></div></button>'});
 }else if(st.v==="book"){
 const b=B[st.b];
@@ -229,10 +228,35 @@ let last=null;try{last=JSON.parse(ls("mb_last")||"null")}catch(e){}
 function calcLast(){let r=null;read.forEach(k=>{const [b,c]=k.split("-").map(Number);if(!r||b>r.b||(b===r.b&&c>r.c))r={b,c}});return r}
 if(!last&&read.size)last=calcLast();
 const dbu=p=>DB_URL.replace(/\/+$/,"")+p+".json";
-function sync(){if(!DB_URL||!name)return;clearTimeout(sync.h);sync.h=setTimeout(()=>{const rec={n:name,bk:B.map((b,i)=>bookRead(i)),l:last,s:streak.n,t:Date.now()};try{fetch(dbu("/membros/"+uid),{method:"PUT",body:JSON.stringify(rec),keepalive:true}).catch(()=>{})}catch(e){}},600)}
+function sync(){if(!DB_URL||!name)return;clearTimeout(sync.h);sync.h=setTimeout(()=>{const rec={n:name,bk:B.map((b,i)=>bookRead(i)),l:last,s:streak.n,t:Date.now(),f:ls("mb_foto")||null};try{fetch(dbu("/membros/"+uid),{method:"PUT",body:JSON.stringify(rec),keepalive:true}).catch(()=>{})}catch(e){}},600)}
 const fmtT=t=>{const d=new Date(t);return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})};
 const pct=p=>(p*100).toFixed(p>0&&p<.1?1:0)+"%";
 async function admLoad(){if(!DB_URL)return;admBusy=true;admErr="";render();try{const r=await fetch(dbu("/membros"));if(!r.ok)throw new Error("HTTP "+r.status);admData=(await r.json())||{}}catch(e){admErr=e.message}admBusy=false;render()}
+async function admDel(el){
+if(!adm)return;
+if(!el.dataset.ok){el.dataset.ok="1";el.textContent="Toque de novo para confirmar";setTimeout(()=>{delete el.dataset.ok;el.textContent="🗑 Excluir membro"},4000);return}
+const id=el.dataset.id;
+try{const r=await fetch(dbu("/membros/"+encodeURIComponent(id)),{method:"DELETE"});if(!r.ok)throw new Error("HTTP "+r.status);delete admData[id];toast("Membro excluído");render()}catch(e){toast("Não foi possível excluir: "+e.message)}
+}
+let race=null,raceErr="";
+function avatar(f,n){const s="width:44px;height:44px;border-radius:50%;flex:none;";return /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(f||"")?'<img alt="" src="'+f+'" style="'+s+'object-fit:cover">':'<span style="'+s+'display:flex;align-items:center;justify-content:center;border:1px solid var(--acc)">'+esc((n||"?").charAt(0).toUpperCase())+'</span>'}
+async function raceLoad(){raceErr="";try{const r=await fetch(dbu("/membros"));if(!r.ok)throw new Error("HTTP "+r.status);race=(await r.json())||{}}catch(e){raceErr=e.message}if(st.v==="home"&&st.t==="cr")render()}
+function raceView(){
+let h='<button class="menu" style="margin:0 0 8px" data-a="raceload">🔄 Atualizar</button>';
+if(raceErr)h+='<p style="color:#c0392b">Não foi possível carregar: '+esc(raceErr)+'</p>';
+if(!race)return h+(raceErr?"":'<p>Carregando…</p>');
+const arr=Object.entries(race).filter(([id,m])=>m&&m.n&&Array.isArray(m.bk)).map(([id,m])=>({...m,id,q:m.bk.reduce((a,b)=>a+b,0)})).sort((a,b)=>b.q-a.q);
+if(!arr.length)return h+'<p>Ninguém na corrida ainda.</p>';
+let pos=0,ant=-1;
+arr.forEach((m,i)=>{if(m.q!==ant){pos=i+1;ant=m.q}const p=m.q/TOTAL;
+h+='<div class="mem"'+(m.id===uid?' style="border:2px solid var(--acc)"':'')+'><div style="display:flex;align-items:center;gap:10px"><b>'+(["🥇","🥈","🥉"][pos-1]||pos+"º")+'</b>'+avatar(m.f,m.n)+'<b style="flex:1">'+esc(m.n)+'</b><span>'+pct(p)+'</span></div><div class="mpb"><i style="width:'+(p*100)+'%"></i></div><small>'+m.q+'/'+TOTAL+' capítulos</small></div>'});
+return h}
+document.getElementById("app").addEventListener("change",e=>{
+if(e.target.id!=="foto"||!e.target.files[0])return;
+const img=new Image(),url=URL.createObjectURL(e.target.files[0]);
+img.onload=()=>{const c=document.createElement("canvas");c.width=c.height=128;const m=Math.min(img.width,img.height);c.getContext("2d").drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,128,128);URL.revokeObjectURL(url);ls("mb_foto",c.toDataURL("image/jpeg",.8));sync();render();toast("Foto salva ✓")};
+img.onerror=()=>toast("Não foi possível abrir essa imagem");
+img.src=url});
 function admView(){
 let h='<div class="top"><button class="back" data-a="home">🏠 Menu</button>'+(adm?'<button class="back" data-a="admout">Sair do admin</button>':'')+'</div><h2 style="margin:4px 0 10px">🔑 Administradores</h2>';
 if(!adm)return h+'<p style="color:var(--mut)">Digite a senha dos administradores:</p><div class="nm"><input id="ap" type="password" placeholder="Senha" autocomplete="off"><button data-a="adminok">Entrar</button></div>'+(admBad?'<p style="color:#c0392b">Senha incorreta.</p>':'');
@@ -240,7 +264,7 @@ if(!DB_URL)return h+'<p>Para ver o progresso de todos os membros, o app precisa 
 h+='<button class="menu" style="margin:0 0 8px" data-a="admload">🔄 Atualizar</button>';
 if(admBusy&&!admData)return h+'<p style="color:var(--mut)">Carregando…</p>';
 if(admErr)return h+'<p style="color:#c0392b">Não foi possível carregar ('+esc(admErr)+').</p>';
-const arr=Object.values(admData||{}).filter(m=>m&&m.n&&Array.isArray(m.bk)).map(m=>{const q=m.bk.reduce((a,b)=>a+b,0);return{...m,q,p:q/TOTAL}}).sort((a,b)=>b.p-a.p||(b.t||0)-(a.t||0));
+const arr=Object.entries(admData||{}).filter(([id,m])=>m&&m.n&&Array.isArray(m.bk)).map(([id,m])=>{const q=m.bk.reduce((a,b)=>a+b,0);return{...m,id,q,p:q/TOTAL}}).sort((a,b)=>b.p-a.p||(b.t||0)-(a.t||0));
 if(!arr.length)return h+'<p style="color:var(--mut)">Ninguém se cadastrou ainda. Quando os irmãos salvarem o nome no app, eles aparecem aqui.</p>';
 const hoje=day(new Date()),ativos=arr.filter(m=>m.t&&day(new Date(m.t))===hoje).length,med=arr.reduce((a,m)=>a+m.p,0)/arr.length;
 h+='<div class="admsum"><div><b>'+arr.length+'</b><span>na corrida</span></div><div><b>'+pct(med)+'</b><span>média</span></div><div><b>'+ativos+'</b><span>leram hoje</span></div></div>';
@@ -252,7 +276,7 @@ h+='<div class="mem"><div class="mh"><b>'+esc(m.n)+'</b><span>'+pct(m.p)+'</span
 +'<small>📍 '+(m.l&&B[m.l.b]?'Parou em: <b>'+B[m.l.b].n+' '+m.l.c+'</b>':'Ainda não começou')+'</small>'
 +(going.length?'<small>📖 Lendo: '+going.slice(0,3).map(esc).join(' · ')+(going.length>3?' · +'+(going.length-3):'')+'</small>':'')
 +(m.t?'<small>Atualizado em '+fmtT(m.t)+'</small>':'')
-+(all.length?'<details><summary>Ver todos os livros lidos</summary><small>'+all.map(esc).join('<br>')+'</small></details>':'')+'</div>'});
++(all.length?'<details><summary>Ver todos os livros lidos</summary><small>'+all.map(esc).join('<br>')+'</small></details>':'')+'<button data-a="admdel" data-id="'+ea(m.id)+'" style="margin-top:8px;padding:8px 12px;border-radius:10px;border:1px solid #c0392b;background:none;color:#c0392b">🗑 Excluir membro</button></div>'});
 return h}
 document.getElementById("admbtn").addEventListener("click",()=>{st.v="admin";if(adm&&DB_URL)admLoad();else render();window.scrollTo(0,0)});
 function mark(){
@@ -270,7 +294,8 @@ else toast("Capítulo lido! O corredor avançou 🏃");
 function step(d){let b=st.b,c=st.c+d;if(c<1){if(b===0)return;b--;c=B[b].c}else if(c>B[b].c){if(b===65)return;b++;c=1}st.b=b;st.c=c;render()}
 document.getElementById("app").addEventListener("click",e=>{
 const el=e.target.closest("[data-a]");if(!el)return;const a=el.dataset.a;
-if(a==="tab"){st.t=el.dataset.v}
+if(a==="tab"){st.t=el.dataset.v;if(st.t==="cr")raceLoad()}
+else if(a==="raceload")return raceLoad();
 else if(a==="home"){st.v="home"}
 else if(a==="book"){st.b=+el.dataset.i;st.v="book"}
 else if(a==="ch"){st.c=+el.dataset.c;st.v="chapter"}
@@ -280,6 +305,7 @@ else if(a==="savename"){const v=(document.getElementById("nm").value||"").trim()
 else if(a==="adminok"){if((document.getElementById("ap").value||"")===ADMIN_PIN){adm=true;admBad=false;ls("mb_adm","1");st.v="admin";admLoad()}else admBad=true}
 else if(a==="admout"){adm=false;ls("mb_adm","0");st.v="home"}
 else if(a==="admload")return admLoad();
+else if(a==="admdel")return admDel(el);
 else if(a==="aplay")return aplay();
 else if(a==="nplay")return nplay();
 else if(a==="acfg"){cfgOpen=!cfgOpen;return render()}
