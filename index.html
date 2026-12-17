@@ -92,6 +92,34 @@ button{font:inherit;color:inherit;cursor:pointer}
 .dbox h3{margin:0 0 8px}.dbox p{margin:6px 0}.dbox small{color:var(--mut)}
 .dbox input[type=password]{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);font:inherit;margin-top:10px}
 .dck{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-top:10px}
+/* visual novo: pista de atletismo, azul-marinho e laranja */
+:root{--bg:#e4e5e7;--ink:#14233f;--mut:#56627a;--acc:#c8460f;--line:#cfd1d6}
+.ban{border:0;border-bottom:5px solid var(--ink);border-radius:22px;padding:8px 10px 10px}
+.ban small{color:var(--ink)}
+.ban .chk{display:none}
+.ban .track{margin-top:8px;border-radius:14px;background:repeating-linear-gradient(to bottom,transparent 0 21px,rgba(255,255,255,.3) 21px 23px),#b4451f}
+.ban .runner,.ban .chegou{color:#fff}
+.ban .ground{background:#fff;opacity:.9}
+.ban .runner .rosto{fill:#b4451f}.ban .runner .boca{stroke:#b4451f}
+.stat{background:var(--ink);border:0;color:#fff}.stat span{color:#c3cce0}
+.bar,.mem .mpb{height:10px}
+.bar i,.mem .mpb i{background:linear-gradient(90deg,#c8460f,#f0a020)}
+.tab{border-radius:999px;border:0;font-weight:600}
+.tab.on{background:var(--ink)}
+.book,.menu,.mem{border:0;border-left:5px solid var(--ink)}
+.ch{border-radius:50%}
+.read{border-top:4px solid var(--acc)}
+.ban .track.parado .runner .arm,.ban .track.parado .runner .leg{transform:rotate(25deg)}
+.ban .track.parado .runner .b{transform:rotate(-25deg)}
+.ban .pct{position:absolute;top:4px;margin-left:-8px;width:50px;text-align:center;color:#fff;font-size:12px;font-weight:800;transition:left .8s ease}
+.mt .mp{display:block;position:relative;align-self:stretch;height:3px;margin:20px 9px 0;border-radius:3px;background:rgba(255,255,255,.6)}
+.mr{position:absolute;bottom:0;width:18px;margin-left:-9px;line-height:1}
+.mr em{display:block;font-style:normal;font-size:16px;text-align:center;transform:scaleX(-1)}
+.mr.anda em{animation:passo .35s ease-in-out infinite alternate}
+@keyframes passo{from{transform:scaleX(-1) translateY(0)}to{transform:scaleX(-1) translateY(-3px)}}
+.book .bar{position:relative;overflow:visible;margin:18px 9px 2px}
+.book .bar i{border-radius:6px}
+.book .bar .mr{bottom:4px}
 </style>
 </head>
 <body>
@@ -155,16 +183,18 @@ document.getElementById("sc").textContent=read.size+"/"+TOTAL;
 document.getElementById("ss").textContent=streak.n;
 document.getElementById("pb").style.width=(p*100)+"%";
 const tr=document.getElementById("track"),r=document.getElementById("runner");
-r.style.left="calc(8px + "+(name?p:0)+" * (100% - 76px))";
-tr.classList.toggle("parado",!name||!read.size);
-tr.classList.toggle("fim",!!name&&read.size>=TOTAL);
+r.style.left="calc("+(read.size?22:8)+"px + "+p+" * (100% - "+(read.size?90:76)+"px))";
+tr.classList.toggle("parado",!read.size);
+tr.classList.toggle("fim",read.size>=TOTAL);
+let pc=tr.querySelector(".pct");if(!pc){pc=document.createElement("div");pc.className="pct";tr.appendChild(pc)}
+pc.style.left=r.style.left;pc.textContent=read.size&&read.size<TOTAL?(p*100).toFixed(1).replace(".",",")+"%":"";
 let cur=B.findIndex((b,i)=>bookRead(i)<b.c);if(cur<0)cur=65;
 tr.style.setProperty("--h",hue(cur));
 }
 const MA="Gn,Ex,Lv,Nm,Dt,Js,Jz,Rt,1Sm,2Sm,1Rs,2Rs,1Cr,2Cr,Ed,Ne,Et,Jó,Sl,Pv,Ec,Ct,Is,Jr,Lm,Ez,Dn,Os,Jl,Am,Ob,Jn,Mq,Na,Hc,Sf,Ag,Zc,Ml,Mt,Mc,Lc,Jo,At,Rm,1Co,2Co,Gl,Ef,Fp,Cl,1Ts,2Ts,1Tm,2Tm,Tt,Fm,Hb,Tg,1Pe,2Pe,1Jo,2Jo,3Jo,Jd,Ap".split(",");
 const GR=[[4,"Pentateuco","#7f9f3a","#fff"],[16,"Históricos","#a9c25b","#1b1b1b"],[21,"Poéticos","#8fb2dd","#1b1b1b"],[26,"Profetas maiores","#a8449f","#fff"],[38,"Profetas menores","#b9a0dc","#1b1b1b"],[42,"Evangelhos","#e0457b","#fff"],[43,"Atos dos Apóstolos","#ec5a43","#fff"],[52,"Cartas paulinas","#ef9a3a","#1b1b1b"],[56,"Cartas pastorais","#e2b24a","#1b1b1b"],[64,"Cartas gerais","#ebe07c","#1b1b1b"],[65,"Apocalipse","#a67c52","#fff"]];
 function marker(){let s='<div class="chkrow"><span>PARTIDA</span><div class="chk"></div></div>',i=0;
-GR.forEach(g=>{s+='<div class="gh"><i style="background:'+g[2]+'"></i>'+g[1]+'</div><div class="mg">';for(;i<=g[0];i++){const n=bookRead(i),ok=n===B[i].c;s+='<button class="mt" data-a="book" data-i="'+i+'" style="background:'+g[2]+';color:'+g[3]+'" aria-label="'+B[i].n+'"><span class="cb">'+(ok?"✓":"")+'</span><b>'+MA[i]+'</b><small>'+n+"/"+B[i].c+'</small></button>'}s+="</div>"});
+GR.forEach(g=>{s+='<div class="gh"><i style="background:'+g[2]+'"></i>'+g[1]+'</div><div class="mg">';for(;i<=g[0];i++){const n=bookRead(i),ok=n===B[i].c;s+='<button class="mt" data-a="book" data-i="'+i+'" style="background:'+g[2]+';color:'+g[3]+'" aria-label="'+B[i].n+'"><span class="cb">'+(ok?"✓":"")+'</span><b>'+MA[i]+'</b><small>'+n+"/"+B[i].c+'</small><span class="mp"><span class="mr'+(n&&!ok?" anda":"")+'" style="left:'+(n/B[i].c*100)+'%"><em>🏃</em></span></span></button>'}s+="</div>"});
 return s+'<div class="chkrow"><span>FIM</span><div class="chk"></div></div>'}
 function render(){
 if(!aud.keep&&(aud.on||!AU.paused)&&(st.v!=="chapter"||(aud.on&&(aud.b!==st.b||aud.c!==st.c))||(!AU.paused&&(nar.b!==st.b||nar.c!==st.c))))stopAud();
@@ -177,7 +207,7 @@ h+='<div class="tabs"><button class="tab '+(st.t==="at"?"on":"")+'" data-a="tab"
 if(st.t==="cr")h+=raceView();
 if(st.t==="mk")h+=marker();
 B.forEach((b,i)=>{if(st.t==="mk"||st.t==="cr"||(st.t==="at")!==(i<39))return;const n=bookRead(i);
-h+='<button class="book" data-a="book" data-i="'+i+'"><div><b>'+b.n+(n===b.c?" ✅":"")+'</b><small>'+n+"/"+b.c+'</small></div><div class="bar" style="display:block"><i style="width:'+(n/b.c*100)+'%"></i></div></button>'});
+h+='<button class="book" data-a="book" data-i="'+i+'"><div><b>'+b.n+(n===b.c?" ✅":"")+'</b><small>'+n+"/"+b.c+'</small></div><div class="bar" style="display:block"><i style="width:'+(n/b.c*100)+'%"></i><span class="mr'+(n&&n<b.c?" anda":"")+'" style="left:'+(n/b.c*100)+'%"><em>🏃</em></span></div></button>'});
 }else if(st.v==="book"){
 const b=B[st.b];
 h+='<button class="back" data-a="home">🏠 Menu</button><h2 style="margin:4px 0 10px">'+b.n+'</h2><div class="grid">';
