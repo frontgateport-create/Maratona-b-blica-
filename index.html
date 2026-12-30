@@ -258,6 +258,7 @@ aud.v=pickVoice();
 if(SS&&!aud.v&&SS.getVoices().length)toast("Sem voz em português instalada. Instale uma nas configurações de voz do celular.");
 if(aud.on&&aud.paused&&aud.b===st.b&&aud.c===st.c){aud.paused=false}else{aud.on=true;aud.paused=false;aud.b=st.b;aud.c=st.c;aud.i=-1}
 sc();audUI();speak()}
+document.getElementById("app").addEventListener("input",e=>{if(e.target.id==="admq"){admQ=e.target.value;const pos=e.target.selectionStart;render();const q=document.getElementById("admq");if(q){q.focus();q.setSelectionRange(pos,pos)}}});
 document.getElementById("app").addEventListener("change",e=>{if(e.target.id==="ar"){aud.rate=+e.target.value;AU.playbackRate=aud.rate}if(e.target.id==="an")aud.next=e.target.checked});
 const AU=new Audio();
 let cfgOpen=false,bibles=[],nar={b:-1,c:0};
@@ -293,7 +294,10 @@ const c=ls("mb_an");if(c)s+='<p style="color:var(--mut);font-size:13px;width:100
 return s}
 const DB_URL="https://maratona1992-7fd60-default-rtdb.firebaseio.com";        // ← COLE AQUI o endereço do Firebase Realtime Database (ex.: https://meu-projeto-default-rtdb.firebaseio.com)
 const ADMIN_PIN="979429"; // ← TROQUE pela senha dos administradores
-let adm=ls("mb_adm")==="1",admData=null,admErr="",admBusy=false,admBad=false;
+let adm=ls("mb_adm")==="1",admData=null,admErr="",admBusy=false,admBad=false,admQ="",admF="todos";
+function admArr(){return Object.entries(admData||{}).filter(([id,m])=>m&&typeof m==="object").map(([id,m])=>{const bk=Array.isArray(m.bk)?m.bk:[],q=bk.reduce((a,b)=>a+(+b||0),0);return{...m,bk,n:String(m.n||"(sem nome)"),id,q,p:q/TOTAL}}).sort((a,b)=>b.p-a.p||(b.t||0)-(a.t||0))}
+function admCSV(){const rows=[["Nome","Capitulos lidos","Total","Porcentagem","Livros concluidos","Dias seguidos","Ultima leitura"]];admArr().forEach(m=>rows.push([m.n,m.q,TOTAL,pct(m.p),m.bk.filter((x,i)=>B[i]&&x>=B[i].c).length,m.s||0,m.t?new Date(m.t).toLocaleString("pt-BR"):""]));const csv="\ufeff"+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(";")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="maratona-biblica-participantes.csv";a.click();toast("Relatório baixado ✓")}
+function admRank(){const t="🏆 *MARATONA BÍBLICA — Ranking*\n\n"+admArr().slice(0,15).map((m,i)=>(i+1)+". "+m.n+" — "+pct(m.p)+" ("+m.q+"/"+TOTAL+" capítulos)").join("\n");if(navigator.share)navigator.share({text:t}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(t);toast("Ranking copiado ✓ Cole no WhatsApp")}}
 let delT=null,delBad=false,delBusy=false,genT=null,genBad=false,genBusy=false,genOut=null,sairQ=false,sairBusy=false;
 const uid=(()=>{let u=ls("mb_uid");if(!u){u="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);ls("mb_uid",u)}return u})();
 let last=null;try{last=JSON.parse(ls("mb_last")||"null")}catch(e){}
@@ -479,7 +483,7 @@ function notes(){try{return JSON.parse(ls("mb_notes")||"{}")}catch(e){return{}}}
 function notesBox(){const n=notes(),l=[];B.forEach((b,i)=>{for(let c=1;c<=b.c;c++){const t=n[key(i,c)];if(t)l.push('<button class="tab" data-a="today" data-i="'+i+'" data-c="'+c+'">'+esc(b.n)+' '+c+'</button><br>'+esc(t))}});
 return l.length?'<details class="mem"><summary><b>⭐ Minhas anotações</b></summary><p>'+l.join('<br><br>')+'</p></details>':""}
 let mural=ls("mb_mural")||"";
-function muralBox(){return(mural?'<div class="mem"><b>📢 Recado</b><p style="white-space:pre-wrap">'+esc(mural)+'</p></div>':"")+(adm?'<div class="mem"><b>Escrever recado (ADM)</b><textarea id="aviso" rows="3" style="width:100%;box-sizing:border-box">'+esc(mural)+'</textarea><button class="tab" data-a="aviso">Publicar</button></div>':"")}
+function muralBox(){let h="";if(mural)h+='<div style="background:linear-gradient(135deg,#fef3c7,#fde68a);border:2px solid #d97706;border-radius:16px;padding:16px;margin:10px 0;color:#451a03"><b style="font-size:18px">📢 Recado da Maratona</b><p style="white-space:pre-wrap;font-size:16px;line-height:1.5;margin:8px 0 0">'+esc(mural)+'</p></div>';if(adm){h+='<div class="mem"><b>📢 Escrever recado para os irmãos (ADM)</b><p style="color:var(--mut);font-size:13px;margin:6px 0">Aparece na tela inicial de todo mundo que abrir o aplicativo.</p><textarea id="aviso" rows="4" style="width:100%;box-sizing:border-box" placeholder="Ex.: Irmãos, esta semana vamos ler Gênesis 1 a 7. Não desanimem! 🙌">'+esc(mural)+'</textarea><div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">'+["🙌 Irmãos, não desanimem! Um capítulo por dia já é vitória.","🏆 Parabéns a quem está em dia na leitura! Continuem firmes.","📖 Esta semana o desafio é ler todos os dias. Quem topa?"].map((t,i)=>'<button data-a="avisomodelo" data-i="'+i+'" style="padding:8px 12px;border-radius:999px;border:1px solid var(--acc);background:none;color:var(--acc);font-weight:700">Modelo '+(i+1)+'</button>').join("")+'</div><button data-a="aviso" style="width:100%;padding:13px;border-radius:12px;border:none;background:#d97706;color:#fff;font-size:16px;font-weight:800">📢 Publicar recado para todos</button></div>'}return h}
 async function loadMural(){try{const r=await fetch(dbu("/mural"));if(!r.ok)return;const t=String(await r.json()||"");if(t!==mural){mural=t;ls("mb_mural",t);if(st.v==="home")render()}}catch(e){}}
 async function saveMural(){const t=document.getElementById("aviso").value.trim();try{const r=await fetch(dbu("/mural"),{method:"PUT",body:JSON.stringify(t)});if(!r.ok)throw 0;mural=t;ls("mb_mural",t);render();toast("Recado publicado")}catch(e){toast("Não foi possível publicar. Verifique a internet e as regras do Firebase.")}}
 document.getElementById("app").addEventListener("input",e=>{if(e.target.id==="nota"){const n=notes(),k=key(st.b,st.c);if(e.target.value)n[k]=e.target.value;else delete n[k];ls("mb_notes",JSON.stringify(n))}});
@@ -496,8 +500,15 @@ if(admErr)return h+'<p style="color:#c0392b">Não foi possível carregar ('+esc(
 const arr=Object.entries(admData||{}).filter(([id,m])=>m&&typeof m==="object").map(([id,m])=>{const bk=Array.isArray(m.bk)?m.bk:[],q=bk.reduce((a,b)=>a+(+b||0),0);return{...m,bk,n:String(m.n||"(sem nome)"),id,q,p:q/TOTAL}}).sort((a,b)=>b.p-a.p||(b.t||0)-(a.t||0));
 if(!arr.length)return h+'<p style="color:var(--mut)">Ninguém se cadastrou ainda. Quando os irmãos salvarem o nome no app, eles aparecem aqui.</p>';
 const hoje=day(new Date()),ativos=arr.filter(m=>m.t&&day(new Date(m.t))===hoje).length,med=arr.reduce((a,m)=>a+m.p,0)/arr.length;
-h+='<div class="admsum"><div><b>'+arr.length+'</b><span>na corrida</span></div><div><b>'+pct(med)+'</b><span>média</span></div><div><b>'+ativos+'</b><span>leram hoje</span></div></div>';
-arr.forEach(m=>{
+const parados=arr.filter(m=>!m.t||Date.now()-m.t>7*864e5).length,terminaram=arr.filter(m=>m.q>=TOTAL).length;
+h+='<div class="admsum"><div><b>'+arr.length+'</b><span>na corrida</span></div><div><b>'+pct(med)+'</b><span>média</span></div><div><b>'+ativos+'</b><span>leram hoje</span></div><div><b>'+parados+'</b><span>parados 7+ dias</span></div><div><b>'+terminaram+'</b><span>terminaram a Bíblia</span></div></div>';
+h+='<div class="nm" style="margin:10px 0"><input id="admq" placeholder="🔎 Buscar participante pelo nome" value="'+ea(admQ)+'"></div>';
+h+='<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">'+[['todos','Todos'],['hoje','Leram hoje'],['parados','Parados 7+ dias'],['top','Top 10']].map(x=>'<button data-a="admf" data-f="'+x[0]+'" style="padding:9px 14px;border-radius:999px;border:1px solid var(--acc);font-weight:700;'+(admF===x[0]?'background:var(--acc);color:#fff':'background:none;color:var(--acc)')+'">'+x[1]+'</button>').join('')+'</div>';
+h+='<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"><button data-a="admcsv" style="flex:1;padding:12px;border-radius:12px;border:none;background:#15803d;color:#fff;font-weight:800">📊 Baixar relatório (Excel)</button><button data-a="admrank" style="flex:1;padding:12px;border-radius:12px;border:none;background:#128c7e;color:#fff;font-weight:800">🏆 Enviar ranking no WhatsApp</button></div>';
+let lista=arr.filter(m=>m.n.toLowerCase().includes(admQ.trim().toLowerCase()));
+if(admF==='hoje')lista=lista.filter(m=>m.t&&day(new Date(m.t))===hoje);else if(admF==='parados')lista=lista.filter(m=>!m.t||Date.now()-m.t>7*864e5);else if(admF==='top')lista=lista.slice(0,10);
+if(!lista.length)h+='<p style="color:var(--mut)">Nenhum participante neste filtro.</p>';
+lista.forEach(m=>{
 const done=m.bk.filter((x,i)=>B[i]&&x>=B[i].c).length,going=m.bk.map((x,i)=>B[i]&&x>0&&x<B[i].c?B[i].n+" "+x+"/"+B[i].c:"").filter(Boolean);
 const all=m.bk.map((x,i)=>B[i]&&x>0?(x>=B[i].c?"✅ ":"")+B[i].n+" "+x+"/"+B[i].c:"").filter(Boolean);
 h+='<div class="mem"><div class="mh"><b>'+esc(m.n)+(m.id===uid?' <small style="display:inline">(esta conta)</small>':'')+'</b><span>'+pct(m.p)+'</span></div><div class="mpb"><i style="width:'+(m.p*100)+'%"></i></div>'
@@ -534,6 +545,9 @@ else if(a==="savename"){const v=(document.getElementById("nm").value||"").trim()
 else if(a==="adminok"){if((document.getElementById("ap").value||"")===ADMIN_PIN){adm=true;admBad=false;ls("mb_adm","1");st.v="admin";admLoad()}else admBad=true}
 else if(a==="admout"){adm=false;ls("mb_adm","0");st.v="home"}
 else if(a==="admload")return admLoad();
+else if(a==="admf"){admF=el.dataset.f;return render()}
+else if(a==="admcsv")return admCSV();
+else if(a==="admrank")return admRank();
 else if(a==="admdel"){delT=el.dataset.id;delBad=false;render();setTimeout(()=>{const p=document.getElementById("dpw");if(p)p.focus()},50);return}
 else if(a==="delcancel"){delT=null;delBad=false;return render()}
 else if(a==="delgo")return admDelGo();
@@ -546,6 +560,7 @@ else if(a==="gengo")return admGenGo();
 else if(a==="xgen")return xgen();
 else if(a==="restore")return restore();
 else if(a==="aviso")return saveMural();
+else if(a==="avisomodelo"){const M=["🙌 Irmãos, não desanimem! Um capítulo por dia já é vitória.","🏆 Parabéns a quem está em dia na leitura! Continuem firmes.","📖 Esta semana o desafio é ler todos os dias. Quem topa?"];document.getElementById("aviso").value=M[+el.dataset.i];return}
 else if(a==="today"){st.b=+el.dataset.i;st.c=+el.dataset.c;st.v="chapter"}
 else if(a==="aplay")return aplay();
 else if(a==="nplay")return nplay();
