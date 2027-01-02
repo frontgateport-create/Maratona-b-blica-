@@ -294,7 +294,7 @@ const c=ls("mb_an");if(c)s+='<p style="color:var(--mut);font-size:13px;width:100
 return s}
 const DB_URL="https://maratona1992-7fd60-default-rtdb.firebaseio.com";        // ← COLE AQUI o endereço do Firebase Realtime Database (ex.: https://meu-projeto-default-rtdb.firebaseio.com)
 const ADMIN_PIN="979429"; // ← TROQUE pela senha dos administradores
-let adm=ls("mb_adm")==="1",admData=null,admErr="",admBusy=false,admBad=false,admQ="",admF="todos";
+let adm=ls("mb_adm")==="1",admData=null,admErr="",admBusy=false,admBad=false,admQ="",admF="todos",admP="semana";
 function admArr(){return Object.entries(admData||{}).filter(([id,m])=>m&&typeof m==="object").map(([id,m])=>{const bk=Array.isArray(m.bk)?m.bk:[],q=bk.reduce((a,b)=>a+(+b||0),0);return{...m,bk,n:String(m.n||"(sem nome)"),id,q,p:q/TOTAL}}).sort((a,b)=>b.p-a.p||(b.t||0)-(a.t||0))}
 function admCSV(){const rows=[["Nome","Capitulos lidos","Total","Porcentagem","Livros concluidos","Dias seguidos","Ultima leitura"]];admArr().forEach(m=>rows.push([m.n,m.q,TOTAL,pct(m.p),m.bk.filter((x,i)=>B[i]&&x>=B[i].c).length,m.s||0,m.t?new Date(m.t).toLocaleString("pt-BR"):""]));const csv="\ufeff"+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(";")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="maratona-biblica-participantes.csv";a.click();toast("Relatório baixado ✓")}
 function admRank(){const t="🏆 *MARATONA BÍBLICA — Ranking*\n\n"+admArr().slice(0,15).map((m,i)=>(i+1)+". "+m.n+" — "+pct(m.p)+" ("+m.q+"/"+TOTAL+" capítulos)").join("\n");if(navigator.share)navigator.share({text:t}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(t);toast("Ranking copiado ✓ Cole no WhatsApp")}}
@@ -322,7 +322,8 @@ base.forEach(k=>{if(!there.has(k)&&read.has(k)){read.delete(k);changed=true}})}
 if(old&&old.f&&!ls("mb_foto")){ls("mb_foto",old.f);changed=true}
 const rd=[...read];
 const wk=week();if(old&&old.wk&&old.wk.w===wk.w){wk.k=[...new Set([...wk.k,...(old.wk.k||[])])];ls("mb_week",JSON.stringify(wk))}
-const rec={n:name,bk:B.map((b,i)=>bookRead(i)),wk:{w:wk.w,k:wk.k.filter(k=>read.has(k))},rd,sk:streak,l:last,s:streak.n,t:Date.now(),f:ls("mb_foto")||null};
+const hs=hist();if(old&&old.hist&&typeof old.hist==="object"){Object.entries(old.hist).forEach(([d,ks])=>{if(Array.isArray(ks))hs[d]=[...new Set([...(hs[d]||[]),...ks.filter(k=>read.has(k))])]});ls("mb_hist",JSON.stringify(hs))}
+const rec={n:name,hist:hs,bk:B.map((b,i)=>bookRead(i)),wk:{w:wk.w,k:wk.k.filter(k=>read.has(k))},rd,sk:streak,l:last,s:streak.n,t:Date.now(),f:ls("mb_foto")||null};
 if(!old||(!old.dv&&!old.dv2))rec.dv=dvh;
 const z2=await gone();if(z2)return wipeLocal(z2.w===1);
 const r=await fetch(dbu("/membros/"+uid),{method:"PATCH",body:JSON.stringify(rec),keepalive:JSON.stringify(rec).length<60000});
@@ -388,7 +389,7 @@ async function admLoad(){if(!DB_URL)return;admBusy=true;admErr="";render();try{c
 async function gone(){try{const r=await fetch(dbu("/excluidos/"+encodeURIComponent(uid)));if(!r.ok)return null;const j=await r.json();return j&&typeof j==="object"?j:(j?{w:0}:null)}catch(e){return null}}
 function wipeLocal(all,msg){
 clearTimeout(sync.h);
-["mb_uid","mb_code","mb_name","mb_base","mb_foto","mb_dev","mb_xc","mb_xh"].concat(all?["mb_read","mb_streak","mb_last","mb_week","mb_today","mb_medals"]:[]).forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
+["mb_uid","mb_code","mb_name","mb_base","mb_foto","mb_dev","mb_xc","mb_xh"].concat(all?["mb_read","mb_streak","mb_last","mb_week","mb_today","mb_medals","mb_hist"]:[]).forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
 ls("mb_removed",msg||"1");location.reload()}
 async function admDelGo(){
 if(!adm||!delT||delBusy)return;
@@ -479,6 +480,8 @@ const txt="Minhas medalhas na Maratona Bíblica: "+got.join(", ");
 return'<details class="mem"><summary><b>🏆 Minhas medalhas ('+got.length+')</b></summary><p>'+(got.length?got.map(esc).join("<br>"):"Conclua um livro ou leia 7 dias seguidos para ganhar a primeira.")+'</p>'+(got.length?'<a target="_blank" rel="noopener" style="color:var(--acc)" href="https://wa.me/?text='+encodeURIComponent(txt)+'">Compartilhar no WhatsApp</a>':"")+'</details>'}
 document.getElementById("app").addEventListener("change",e=>{if(e.target.id==="meta"&&e.target.value){ls("mb_goal",e.target.value);render()}});
 function week(){const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);const w=dia(d);let o=null;try{o=JSON.parse(ls("mb_week"))}catch(e){}return o&&o.w===w?o:{w,k:[]}}
+function hist(){try{return JSON.parse(ls("mb_hist")||"{}")}catch(e){return{}}}
+function histAdd(k){const h=hist(),d=dia(new Date());h[d]=[...new Set([...(h[d]||[]),k])];const cut=dia(new Date(Date.now()-370*864e5));Object.keys(h).forEach(x=>{if(x<cut)delete h[x]});ls("mb_hist",JSON.stringify(h))}
 function notes(){try{return JSON.parse(ls("mb_notes")||"{}")}catch(e){return{}}}
 function notesBox(){const n=notes(),l=[];B.forEach((b,i)=>{for(let c=1;c<=b.c;c++){const t=n[key(i,c)];if(t)l.push('<button class="tab" data-a="today" data-i="'+i+'" data-c="'+c+'">'+esc(b.n)+' '+c+'</button><br>'+esc(t))}});
 return l.length?'<details class="mem"><summary><b>⭐ Minhas anotações</b></summary><p>'+l.join('<br><br>')+'</p></details>':""}
@@ -490,6 +493,37 @@ document.getElementById("app").addEventListener("input",e=>{if(e.target.id==="no
 setTimeout(loadMural,0);
 window.addEventListener("online",()=>{sync();loadMural()});
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+function admCharts(arr){
+ const now=new Date(),isW=admP==="semana";
+ let start,end;
+ if(isW){start=new Date(now);start.setDate(now.getDate()-(now.getDay()+6)%7);end=new Date(start);end.setDate(start.getDate()+6)}
+ else{start=new Date(now.getFullYear(),now.getMonth(),1);end=new Date(now.getFullYear(),now.getMonth()+1,0)}
+ const days=[];for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1))days.push(dia(new Date(d)));
+ const perDay={},bookC={},chapC={};let totCap=0,totVer=0,leitores=new Set();
+ const addKey=(k,id)=>{const [b,c]=String(k).split("-").map(Number);if(!B[b]||!c)return;bookC[b]=(bookC[b]||0)+1;chapC[k]=(chapC[k]||0)+1;totCap++;totVer+=(D[b]&&D[b][c-1]?D[b][c-1].length:0);if(id)leitores.add(id)};
+ arr.forEach(m=>{const h=m.hist&&typeof m.hist==="object"?m.hist:{};days.forEach(d=>{(h[d]||[]).forEach(k=>{perDay[d]=(perDay[d]||0)+1;addKey(k,m.id)})})});
+ let fonte="histórico diário";
+ if(!totCap&&isW){arr.forEach(m=>{if(m.wk&&m.wk.w===days[0]&&Array.isArray(m.wk.k))m.wk.k.forEach(k=>addKey(k,m.id))});fonte="semana atual já registrada"}
+ const maxD=Math.max(1,...days.map(d=>perDay[d]||0));
+ const nomes=["seg","ter","qua","qui","sex","sáb","dom"];
+ let h='<div class="mem"><b style="font-size:18px">📊 Balancete de leitura</b>';
+ h+='<div style="display:flex;gap:8px;margin:10px 0">'+[["semana","📅 Semana"],["mes","🗓️ Mês"]].map(x=>'<button data-a="admp" data-p="'+x[0]+'" style="flex:1;padding:11px;border-radius:999px;border:1px solid var(--acc);font-weight:800;'+(admP===x[0]?'background:var(--acc);color:#fff':'background:none;color:var(--acc)')+'">'+x[1]+'</button>').join('')+'</div>';
+ h+='<div class="admsum"><div><b>'+totCap+'</b><span>capítulos no período</span></div><div><b>'+totVer.toLocaleString("pt-BR")+'</b><span>versículos lidos</span></div><div><b>'+leitores.size+'</b><span>irmãos lendo</span></div></div>';
+ h+='<b>'+(isW?"Capítulos por dia da semana":"Capítulos por dia do mês")+'</b>';
+ h+='<div style="display:flex;align-items:flex-end;gap:'+(isW?8:2)+'px;height:130px;margin:12px 0 4px;border-bottom:2px solid var(--line)">';
+ days.forEach((d,i)=>{const v=perDay[d]||0,hh=Math.max(3,Math.round(v/maxD*95));h+='<div style="flex:1;text-align:center;min-width:0"><div style="font-size:'+(isW?13:10)+'px;font-weight:800">'+(v||"")+'</div><div title="'+d+': '+v+' capítulos" style="height:'+hh+'px;background:linear-gradient(180deg,#f59e0b,var(--acc));border-radius:6px 6px 0 0"></div></div>'});
+ h+='</div><div style="display:flex;gap:'+(isW?8:2)+'px">';
+ days.forEach((d,i)=>{const lab=isW?nomes[i]:(i===0||(i+1)%5===0||i===days.length-1?String(i+1):"");h+='<div style="flex:1;text-align:center;font-size:'+(isW?12:10)+'px;color:var(--mut);min-width:0">'+lab+'</div>'});
+ h+='</div>';
+ if(!totCap)h+='<p style="color:var(--mut)">Ainda não há leitura registrada neste período. O gráfico diário começa a ser montado a partir desta atualização, conforme os irmãos forem marcando os capítulos.</p>';
+ const topB=Object.entries(bookC).map(([b,v])=>({n:B[b].n,v})).sort((a,b)=>b.v-a.v).slice(0,8);
+ if(topB.length){const mx=topB[0].v;h+='<b style="display:block;margin-top:16px">📚 Livros mais lidos no período</b>';topB.forEach(x=>{h+='<div style="margin:8px 0"><div style="display:flex;justify-content:space-between"><span>'+esc(x.n)+'</span><b>'+x.v+' cap.</b></div><div class="mpb"><i style="width:'+Math.round(x.v/mx*100)+'%"></i></div></div>'})}
+ const topC=Object.entries(chapC).map(([k,v])=>{const [b,c]=k.split("-").map(Number);return{n:B[b].n+" "+c,v,ver:D[b]&&D[b][c-1]?D[b][c-1].length:0}}).sort((a,b)=>b.v-a.v||b.ver-a.ver).slice(0,8);
+ if(topC.length){h+='<b style="display:block;margin-top:16px">✨ Capítulos e versículos mais lidos</b>';topC.forEach((x,i)=>{h+='<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><span>'+(i+1)+'º '+esc(x.n)+'</span><b>'+x.v+'× · '+x.ver+' vers.</b></div>'})}
+ h+='<small style="color:var(--mut)">Fonte: '+fonte+'. Versículos contados pelos capítulos marcados como lidos.</small></div>';
+ return h;
+}
 function admView(){
 let h='<div class="top"><button class="back" data-a="home">🏠 Menu</button>'+(adm?'<button class="back" data-a="admout">Sair do admin</button>':'')+'</div><h2 style="margin:4px 0 10px">🔑 Administradores</h2>';
 if(!adm)return h+'<p style="color:var(--mut)">Digite a senha dos administradores:</p><div class="nm"><input id="ap" type="password" placeholder="Senha" autocomplete="off"><button data-a="adminok">Entrar</button></div>'+(admBad?'<p style="color:#c0392b">Senha incorreta.</p>':'');
@@ -502,6 +536,7 @@ if(!arr.length)return h+'<p style="color:var(--mut)">Ninguém se cadastrou ainda
 const hoje=day(new Date()),ativos=arr.filter(m=>m.t&&day(new Date(m.t))===hoje).length,med=arr.reduce((a,m)=>a+m.p,0)/arr.length;
 const parados=arr.filter(m=>!m.t||Date.now()-m.t>7*864e5).length,terminaram=arr.filter(m=>m.q>=TOTAL).length;
 h+='<div class="admsum"><div><b>'+arr.length+'</b><span>na corrida</span></div><div><b>'+pct(med)+'</b><span>média</span></div><div><b>'+ativos+'</b><span>leram hoje</span></div><div><b>'+parados+'</b><span>parados 7+ dias</span></div><div><b>'+terminaram+'</b><span>terminaram a Bíblia</span></div></div>';
+h+=admCharts(arr);
 h+='<div class="nm" style="margin:10px 0"><input id="admq" placeholder="🔎 Buscar participante pelo nome" value="'+ea(admQ)+'"></div>';
 h+='<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">'+[['todos','Todos'],['hoje','Leram hoje'],['parados','Parados 7+ dias'],['top','Top 10']].map(x=>'<button data-a="admf" data-f="'+x[0]+'" style="padding:9px 14px;border-radius:999px;border:1px solid var(--acc);font-weight:700;'+(admF===x[0]?'background:var(--acc);color:#fff':'background:none;color:var(--acc)')+'">'+x[1]+'</button>').join('')+'</div>';
 h+='<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"><button data-a="admcsv" style="flex:1;padding:12px;border-radius:12px;border:none;background:#15803d;color:#fff;font-weight:800">📊 Baixar relatório (Excel)</button><button data-a="admrank" style="flex:1;padding:12px;border-radius:12px;border:none;background:#128c7e;color:#fff;font-weight:800">🏆 Enviar ranking no WhatsApp</button></div>';
@@ -522,7 +557,7 @@ document.getElementById("admbtn").addEventListener("click",()=>{st.v="admin";if(
 function mark(){
 const k=key(st.b,st.c);
 if(read.has(k)){read.delete(k);last=calcLast();ls("mb_last",JSON.stringify(last));save();render();return}
-read.add(k);const w=week();w.k.push(k);ls("mb_week",JSON.stringify(w));last={b:st.b,c:st.c};ls("mb_last",JSON.stringify(last));
+read.add(k);histAdd(k);const w=week();w.k.push(k);ls("mb_week",JSON.stringify(w));last={b:st.b,c:st.c};ls("mb_last",JSON.stringify(last));
 const t=day(new Date()),y=new Date();y.setDate(y.getDate()-1);
 if(streak.last!==t){streak.n=streak.last===day(y)?streak.n+1:1;streak.last=t}
 save();render();
@@ -546,6 +581,7 @@ else if(a==="adminok"){if((document.getElementById("ap").value||"")===ADMIN_PIN)
 else if(a==="admout"){adm=false;ls("mb_adm","0");st.v="home"}
 else if(a==="admload")return admLoad();
 else if(a==="admf"){admF=el.dataset.f;return render()}
+else if(a==="admp"){admP=el.dataset.p;return render()}
 else if(a==="admcsv")return admCSV();
 else if(a==="admrank")return admRank();
 else if(a==="admdel"){delT=el.dataset.id;delBad=false;render();setTimeout(()=>{const p=document.getElementById("dpw");if(p)p.focus()},50);return}
